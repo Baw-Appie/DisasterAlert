@@ -1,0 +1,71 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  runtime             = "nodejs"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ApnsEnvironment {
+  sandbox
+  production
+
+  @@map("apns_environment")
+}
+
+enum AlertMode {
+  normal
+  critical
+
+  @@map("alert_mode")
+}
+
+enum KeywordFilterMode {
+  none
+  block
+  allow
+
+  @@map("keyword_filter_mode")
+}
+
+model Device {
+  token             String            @id
+  environment       ApnsEnvironment
+  alertMode         AlertMode         @map("alert_mode")
+  soundName         String            @map("sound_name")
+  criticalVolume    Float?            @map("critical_volume")
+  keywordFilterMode KeywordFilterMode @default(none) @map("keyword_filter_mode")
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  regions  DeviceRegion[]
+  keywords DeviceKeyword[]
+
+  @@map("devices")
+}
+
+model DeviceRegion {
+  token      String
+  regionCode String @map("region_code")
+  device     Device @relation(fields: [token], references: [token], onDelete: Cascade)
+
+  @@id([token, regionCode])
+  @@index([regionCode], map: "idx_device_regions_region_code")
+  @@map("device_regions")
+}
+
+model DeviceKeyword {
+  token             String
+  keyword           String
+  normalizedKeyword String @map("normalized_keyword")
+  position          Int    @default(0)
+  device            Device @relation(fields: [token], references: [token], onDelete: Cascade)
+
+  @@id([token, normalizedKeyword])
+  @@index([token, position], map: "idx_device_keywords_token_position")
+  @@map("device_keywords")
+}

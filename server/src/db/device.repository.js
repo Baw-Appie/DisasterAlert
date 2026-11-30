@@ -1,172 +1,165 @@
+const DEVICE_INCLUDE = {
+  regions: {
+    orderBy: { regionCode: 'asc' },
+  },
+  keywords: {
+    orderBy: { position: 'asc' },
+  },
+};
+
 export class DeviceRepository {
-  constructor(database) {
-    this.database = database;
-
-    this.upsertDeviceStatement = database.prepare(`
-      INSERT INTO devices (
-        token,
-        environment,
-        alert_mode,
-        sound_name,
-        critical_volume,
-        keyword_filter_mode,
-        created_at,
-        updated_at
-      ) VALUES (
-        @token,
-        @environment,
-        @alertMode,
-        @soundName,
-        @criticalVolume,
-        @keywordFilterMode,
-        @timestamp,
-        @timestamp
-      )
-      ON CONFLICT(token) DO UPDATE SET
-        environment = excluded.environment,
-        alert_mode = excluded.alert_mode,
-        sound_name = excluded.sound_name,
-        critical_volume = excluded.critical_volume,
-        keyword_filter_mode = excluded.keyword_filter_mode,
-        updated_at = excluded.updated_at
-    `);
-
-    this.deleteRegionsByTokenStatement = database.prepare(
-      'DELETE FROM device_regions WHERE token = ?',
-    );
-    this.insertRegionStatement = database.prepare(
-      'INSERT INTO device_regions (token, region_code) VALUES (?, ?)',
-    );
-
-    this.deleteKeywordsByTokenStatement = database.prepare(
-      'DELETE FROM device_keywords WHERE token = ?',
-    );
-    this.insertKeywordStatement = database.prepare(
-      'INSERT INTO device_keywords (token, keyword, normalized_keyword) VALUES (?, ?, ?)',
-    );
-
-    this.deleteDeviceStatement = database.prepare('DELETE FROM devices WHERE token = ?');
-    this.selectDeviceStatement = database.prepare(`
-      SELECT
-        token,
-        environment,
-        alert_mode AS alertMode,
-        sound_name AS soundName,
-        critical_volume AS criticalVolume,
-        keyword_filter_mode AS keywordFilterMode,
-        created_at AS createdAt,
-        updated_at AS updatedAt
-      FROM devices
-      WHERE token = ?
-    `);
-    this.selectRegionsByTokenStatement = database.prepare(
-      'SELECT region_code AS regionCode FROM device_regions WHERE token = ? ORDER BY region_code ASC',
-    );
-    this.selectKeywordsByTokenStatement = database.prepare(
-      'SELECT keyword, normalized_keyword AS normalizedKeyword FROM device_keywords WHERE token = ? ORDER BY rowid ASC',
-    );
-    this.pingStatement = database.prepare('SELECT 1 AS ok');
+  constructor(prismaClient) {
+    this.prisma = prismaClient;
   }
 
-  ping() {
-    const row = this.pingStatement.get();
-    return row?.ok === 1;
-  }
-
-  upsertDevice(registration) {
-    const timestamp = new Date().toISOString();
-
-    this.database.exec('BEGIN IMMEDIATE');
+  async ping() {
     try {
-      this.upsertDeviceStatement.run({
+      const rows = await this.prisma.$queryRaw`SELECT 1 AS ok`;
+      return Array.isArray(rows) && Number(rows[0]?.ok) === 1;
+    } catch {
+      return false;
+    }
+  }
+
+  async upsertDevice(registration) {
+    const regionCreates = registration.regionCodes.map((regionCode) => ({
+      regionCode,
+    }));
+    const keywordCreates = registration.keywords.map((keywordEntry, position) => ({
+      keyword: keywordEntry.keyword,
+      normalizedKeyword: keywordEntry.normalizedKeyword,
+      position,
+    }));
+
+    await this.prisma.device.upsert({
+      where: { token: registration.token },
+      create: {
         token: registration.token,
         environment: registration.environment,
         alertMode: registration.alertMode,
         soundName: registration.soundName,
         criticalVolume: registration.criticalVolume,
         keywordFilterMode: registration.keywordFilterMode,
-        timestamp,
-      });
-
-      this.deleteRegionsByTokenStatement.run(registration.token);
-      for (const regionCode of registration.regionCodes) {
-        this.insertRegionStatement.run(registration.token, regionCode);
-      }
-
-      this.deleteKeywordsByTokenStatement.run(registration.token);
-      for (const keywordEntry of registration.keywords) {
-        this.insertKeywordStatement.run(
-          registration.token,
-          keywordEntry.keyword,
-          keywordEntry.normalizedKeyword,
-        );
-      }
-
-      this.database.exec('COMMIT');
-    } catch (error) {
-      this.database.exec('ROLLBACK');
-      throw error;
-    }
+        regions: {
+          create: regionCreates,
+        },
+        keywords: {
+          create: keywordCreates,
+        },
+      },
+      update: {
+        environment: registration.environment,
+        alertMode: registration.alertMode,
+        soundName: registration.soundName,
+        criticalVolume: registration.criticalVolume,
+        keywordFilterMode: registration.keywordFilterMode,
+        regions: {
+          deleteMany: {},
+          create: regionCreates,
+        },
+        keywords: {
+          deleteMany: {},
+          create: keywordCreates,
+        },
+      },
+    });
   }
 
-  deleteDeviceByToken(token) {
-    const statementResult = this.deleteDeviceStatement.run(token);
-    return statementResult.changes > 0;
+  async deleteDeviceByToken(token) {
+    const deletionResult = await this.prisma.device.deleteMany({
+      where: { token },
+    });
+    return deletionResult.count > 0;
   }
 
-  findDeviceByToken(token) {
-    const deviceRow = this.selectDeviceStatement.get(token);
-    if (!deviceRow) {
+  async findDeviceByToken(token) {
+    const deviceRecord = await this.prisma.device.findUnique({
+      where: { token },
+      include: DEVICE_INCLUDE,
+    });
+    if (!deviceRecord) {
       return null;
     }
-    return this.#hydrateDevice(deviceRow);
+    return this.#hydrateDevice(deviceRecord);
   }
 
-  findDevicesByRegionCodes(regionCodes) {
+  async findAllDevices() {
+    const deviceRecords = await this.prisma.device.findMany({
+      include: DEVICE_INCLUDE,
+      orderBy: { token: 'asc' },
+    });
+    return deviceRecords.map((record) => this.#hydrateDevice(record));
+  }
+
+  async findDevicesByRegionCodes(regionCodes) {
     if (!Array.isArray(regionCodes) || regionCodes.length === 0) {
       return [];
     }
 
     const uniqueCodes = Array.from(new Set(regionCodes));
-    const placeholders = uniqueCodes.map(() => '?').join(', ');
-    const query = this.database.prepare(`
-      SELECT DISTINCT
-        d.token,
-        d.environment,
-        d.alert_mode AS alertMode,
-        d.sound_name AS soundName,
-        d.critical_volume AS criticalVolume,
-        d.keyword_filter_mode AS keywordFilterMode,
-        d.created_at AS createdAt,
-        d.updated_at AS updatedAt
-      FROM devices d
-      INNER JOIN device_regions dr ON dr.token = d.token
-      WHERE dr.region_code IN (${placeholders})
-      ORDER BY d.token ASC
-    `);
+    const deviceRecords = await this.prisma.device.findMany({
+      where: {
+        regions: {
+          some: {
+            regionCode: {
+              in: uniqueCodes,
+            },
+          },
+        },
+      },
+      include: DEVICE_INCLUDE,
+      orderBy: { token: 'asc' },
+    });
 
-    const rows = query.all(...uniqueCodes);
-    return rows.map((row) => this.#hydrateDevice(row));
+    return deviceRecords.map((record) => this.#hydrateDevice(record));
   }
 
-  #hydrateDevice(deviceRow) {
-    const regionRows = this.selectRegionsByTokenStatement.all(deviceRow.token);
-    const keywordRows = this.selectKeywordsByTokenStatement.all(deviceRow.token);
+  async findDevicesByRegionPrefixes(prefixes) {
+    if (!Array.isArray(prefixes) || prefixes.length === 0) {
+      return [];
+    }
 
+    const uniquePrefixes = Array.from(new Set(prefixes));
+    const deviceRecords = await this.prisma.device.findMany({
+      where: {
+        regions: {
+          some: {
+            OR: uniquePrefixes.map((prefix) => ({
+              regionCode: {
+                startsWith: prefix,
+              },
+            })),
+          },
+        },
+      },
+      include: DEVICE_INCLUDE,
+      orderBy: { token: 'asc' },
+    });
+
+    return deviceRecords.map((record) => this.#hydrateDevice(record));
+  }
+
+  #hydrateDevice(deviceRecord) {
     return {
-      token: deviceRow.token,
-      environment: deviceRow.environment,
-      regionCodes: regionRows.map((row) => row.regionCode),
-      alertMode: deviceRow.alertMode,
-      soundName: deviceRow.soundName,
-      criticalVolume: deviceRow.criticalVolume ?? null,
-      keywordFilterMode: deviceRow.keywordFilterMode,
-      keywords: keywordRows.map((row) => ({
-        keyword: row.keyword,
-        normalizedKeyword: row.normalizedKeyword,
+      token: deviceRecord.token,
+      environment: deviceRecord.environment,
+      regionCodes: deviceRecord.regions.map((region) => region.regionCode),
+      alertMode: deviceRecord.alertMode,
+      soundName: deviceRecord.soundName,
+      criticalVolume: deviceRecord.criticalVolume ?? null,
+      keywordFilterMode: deviceRecord.keywordFilterMode,
+      keywords: deviceRecord.keywords.map((keywordEntry) => ({
+        keyword: keywordEntry.keyword,
+        normalizedKeyword: keywordEntry.normalizedKeyword,
       })),
-      createdAt: deviceRow.createdAt,
-      updatedAt: deviceRow.updatedAt,
+      createdAt:
+        deviceRecord.createdAt instanceof Date
+          ? deviceRecord.createdAt.toISOString()
+          : deviceRecord.createdAt,
+      updatedAt:
+        deviceRecord.updatedAt instanceof Date
+          ? deviceRecord.updatedAt.toISOString()
+          : deviceRecord.updatedAt,
     };
   }
 }

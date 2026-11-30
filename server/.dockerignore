@@ -1,0 +1,13 @@
+node_modules
+.env
+.env.*
+!.env.example
+src/generated
+coverage
+dist
+data
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.p8
+.DS_Store

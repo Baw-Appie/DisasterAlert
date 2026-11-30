@@ -2,28 +2,38 @@
   "name": "disaster-alert-server",
   "version": "0.1.0",
   "private": true,
-  "description": "Fastify APNs device registration and push notification server for DisasterAlert",
+  "description": "Fastify + Prisma 7 (PostgreSQL) APNs device registration and push notification server for DisasterAlert",
   "type": "module",
   "main": "src/index.js",
   "engines": {
-    "node": ">=22.5.0"
+    "node": ">=22.18.0"
   },
   "scripts": {
-    "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/index.js",
-    "dev": "node --disable-warning=ExperimentalWarning --watch --env-file-if-exists=.env src/index.js",
+    "postinstall": "prisma generate",
+    "start": "node --env-file-if-exists=.env src/index.js",
+    "dev": "node --watch --env-file-if-exists=.env src/index.js",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate:dev": "prisma migrate dev",
+    "prisma:migrate:deploy": "prisma migrate deploy",
+    "prisma:studio": "prisma studio",
     "lint": "eslint --max-warnings=0 . && prettier --check .",
     "format": "prettier --write .",
-    "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.js"
+    "test": "node --test tests/*.test.js"
   },
   "dependencies": {
     "@fastify/rate-limit": "^10.2.2",
-    "fastify": "^5.2.1"
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "dotenv": "^18.0.10",
+    "fastify": "^5.2.1",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.21.0",
     "eslint": "^9.21.0",
     "eslint-config-prettier": "^10.0.2",
     "globals": "^16.0.0",
-    "prettier": "^3.5.2"
+    "prettier": "^3.5.2",
+    "prisma": "^7.10.1"
   }
 }

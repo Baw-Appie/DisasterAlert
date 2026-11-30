@@ -75,11 +75,26 @@
 > **채점 기준 준수 사항**: 외부 평가자가 `README.md`만 보고도 프로젝트를 바로 실행할 수 있도록 초기 보일러플레이트 구성 직후 실제 명령어와 환경 변수 예시를 상세히 유지합니다.
 
 ### 5.1 저장소 클론 및 Node.js 서버 실행 (`server/`)
+
+#### 방법 A: Docker 기반 Dev Container 사용 (권장)
+1. 저장소를 클론한 뒤 VS Code / Cursor에서 열기
+2. **Reopen in Container** 선택 (`.devcontainer/`가 Node.js 24, PostgreSQL 17, Prisma 7 클라이언트 생성 및 마이그레이션을 자동 준비)
+3. 컨테이너 터미널에서 서버 실행:
+   ```bash
+   cd server
+   npm run dev
+   ```
+
+#### 방법 B: Docker Compose PostgreSQL + 로컬 Node.js 실행
 ```bash
 git clone https://github.com/Baw-Appie/DisasterAlert.git
-cd DisasterAlert/server
-cp .env.example .env   # APNs(.p8), SQLite 경로, TEST_PUSH_API_KEY 등 환경 변수 설정
+cd DisasterAlert
+docker compose up -d postgres
+
+cd server
+cp .env.example .env   # DATABASE_URL, APNs(.p8), TEST_PUSH_API_KEY 등 환경 변수 설정
 npm install
+npm run prisma:migrate:deploy
 npm run dev
 ```
 

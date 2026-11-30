@@ -1,6 +1,6 @@
 export async function registerHealthRoutes(fastify, { deviceRepository }) {
   fastify.get('/health', async (_request, reply) => {
-    const databaseAlive = deviceRepository.ping();
+    const databaseAlive = await deviceRepository.ping();
     if (!databaseAlive) {
       return reply.code(503).send({ status: 'unavailable' });
     }

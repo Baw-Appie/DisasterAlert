@@ -1,8 +1,10 @@
 const VALID_APNS_ENVIRONMENTS = new Set(['production', 'sandbox']);
+const VALID_DATABASE_PROTOCOLS = new Set(['postgresql:', 'postgres:']);
 const MIN_TEST_PUSH_API_KEY_LENGTH = 32;
 const DEFAULT_HOST = '0.0.0.0';
 const DEFAULT_PORT = 3000;
-const DEFAULT_DATABASE_PATH = '/var/lib/DisasterAlert/devices.sqlite';
+const DEFAULT_DATABASE_URL =
+  'postgresql://postgres:postgres@localhost:5432/disaster_alert?schema=public';
 const DEFAULT_APNS_ENVIRONMENT = 'production';
 const MAX_BODY_BYTES = 8 * 1024;
 
@@ -34,6 +36,32 @@ function parsePort(rawPort) {
     throw new ConfigValidationError(`PORT must be between 1 and 65535, got: "${rawPort}"`);
   }
   return parsedPort;
+}
+
+function parseDatabaseUrl(rawDatabaseUrl) {
+  const urlText = readOptionalNonEmpty(rawDatabaseUrl);
+  if (urlText === null) {
+    return DEFAULT_DATABASE_URL;
+  }
+
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(urlText);
+  } catch {
+    throw new ConfigValidationError(`DATABASE_URL must be a valid PostgreSQL connection URL`);
+  }
+
+  if (
+    !VALID_DATABASE_PROTOCOLS.has(parsedUrl.protocol) ||
+    parsedUrl.hostname.length === 0 ||
+    parsedUrl.pathname.length <= 1
+  ) {
+    throw new ConfigValidationError(
+      'DATABASE_URL must use postgresql:// or postgres:// with a host and database name',
+    );
+  }
+
+  return urlText;
 }
 
 function parseTrustProxy(rawTrustProxy) {
@@ -117,7 +145,7 @@ export function loadServerConfig(rawEnv = process.env, options = {}) {
 
   const host = readOptionalNonEmpty(rawEnv.HOST) ?? DEFAULT_HOST;
   const port = parsePort(rawEnv.PORT);
-  const databasePath = readOptionalNonEmpty(rawEnv.DATABASE_PATH) ?? DEFAULT_DATABASE_PATH;
+  const databaseUrl = parseDatabaseUrl(rawEnv.DATABASE_URL);
   const trustProxy = parseTrustProxy(rawEnv.TRUST_PROXY);
   const apnsEnvironment = parseApnsEnvironment(rawEnv.APNS_ENVIRONMENT);
   const testPushApiKey = parseTestPushApiKey(rawEnv.TEST_PUSH_API_KEY);
@@ -126,7 +154,7 @@ export function loadServerConfig(rawEnv = process.env, options = {}) {
   return Object.freeze({
     host,
     port,
-    databasePath,
+    databaseUrl,
     trustProxy,
     apnsEnvironment,
     testPushApiKey,

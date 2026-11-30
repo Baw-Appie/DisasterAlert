@@ -4,7 +4,7 @@ import globals from 'globals';
 
 export default [
   {
-    ignores: ['node_modules/**', 'coverage/**', 'dist/**', 'data/**'],
+    ignores: ['node_modules/**', 'coverage/**', 'dist/**', 'data/**', 'src/generated/**'],
   },
   js.configs.recommended,
   {
