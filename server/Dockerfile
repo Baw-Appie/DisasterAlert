@@ -2,14 +2,16 @@ FROM node:24-slim
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates openssl \
-  && rm -rf /var/lib/apt/lists/*
+  && rm -rf /var/lib/apt/lists/* \
+  && corepack enable \
+  && corepack prepare pnpm@12.18.0 --activate
 
 WORKDIR /app
 
-COPY package.json package-lock.json prisma.config.js ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml prisma.config.js ./
 COPY prisma ./prisma
 
-RUN npm ci && npm run prisma:generate
+RUN pnpm install --frozen-lockfile && pnpm run prisma:generate
 
 COPY src ./src
 
@@ -18,4 +20,4 @@ USER node
 
 EXPOSE 3000
 
-CMD ["sh", "-c", "npx prisma migrate deploy && node src/index.js"]
+CMD ["sh", "-c", "pnpm exec prisma migrate deploy && node src/index.js"]

@@ -5,6 +5,7 @@ Fastify + PostgreSQL + Prisma 7 (`@prisma/adapter-pg`) + HTTP/2 APNs(`sandbox` /
 ## 요구 사항
 
 - **Node.js**: `>= 22.18.0` (권장: Node.js 24 LTS)
+- **패키지 매니저**: `pnpm` (`>= 10.0.0`, `packageManager: pnpm@12.18.0`)
 - **PostgreSQL**: `17` (Docker Compose 또는 Dev Container로 즉시 실행 가능)
 - 외부 공개 시 반드시 **HTTPS 리버스 프록시** 뒤에 배치하세요 (`TRUST_PROXY=true`).
 
@@ -12,15 +13,15 @@ Fastify + PostgreSQL + Prisma 7 (`@prisma/adapter-pg`) + HTTP/2 APNs(`sandbox` /
 
 ### 방법 1: VS Code / Cursor Dev Container (권장)
 
-저장소 루트의 `.devcontainer/` 설정을 사용하면 **Node.js 24 + PostgreSQL 17 + Prisma 7** 환경이 자동으로 구성됩니다.
+저장소 루트의 `.devcontainer/` 설정을 사용하면 **Node.js 24 + pnpm + PostgreSQL 17 + Prisma 7** 환경이 자동으로 구성됩니다.
 
 1. Docker Desktop(또는 Docker Engine)을 실행합니다.
 2. VS Code / Cursor에서 저장소를 열고 **Reopen in Container**를 선택합니다.
-3. `post-create.sh`가 자동으로 `server/.env` 생성, 의존성 설치, `prisma generate`, `prisma migrate deploy`를 수행합니다.
+3. `post-create.sh`가 자동으로 `server/.env` 생성, `pnpm install --frozen-lockfile`, `prisma generate`, `prisma migrate deploy`를 수행합니다.
 4. 컨테이너 터미널에서 바로 개발 서버를 실행합니다:
    ```bash
    cd server
-   npm run dev
+   pnpm run dev
    ```
 
 ### 방법 2: 로컬 Node.js + Docker Compose PostgreSQL
@@ -31,9 +32,9 @@ docker compose up -d postgres
 
 cd server
 cp .env.example .env
-npm install
-npm run prisma:migrate:deploy
-npm run dev
+pnpm install
+pnpm run prisma:migrate:deploy
+pnpm run dev
 ```
 
 전체 스택(PostgreSQL + 서버 컨테이너)을 한 번에 실행하려면 저장소 루트에서 아래 명령을 사용합니다:
@@ -63,31 +64,31 @@ export TEST_PUSH_API_KEY=REPLACE_WITH_AT_LEAST_32_RANDOM_CHARACTERS
 cd server
 
 # Prisma Client 생성 (src/generated/prisma)
-npm run prisma:generate
+pnpm run prisma:generate
 
 # 개발용 마이그레이션 생성 및 적용
-npm run prisma:migrate:dev
+pnpm run prisma:migrate:dev
 
 # 기존 마이그레이션 적용 (배포 / CI / Dev Container)
-npm run prisma:migrate:deploy
+pnpm run prisma:migrate:deploy
 
 # Prisma Studio 실행 (http://localhost:5555)
-npm run prisma:studio
+pnpm run prisma:studio
 
 # 개발 서버 실행 (파일 변경 감지)
-npm run dev
+pnpm run dev
 
 # 프로덕션 실행
-npm start
+pnpm start
 
 # ESLint + Prettier 검사
-npm run lint
+pnpm run lint
 
 # 단위 및 API 테스트
-npm test
+pnpm test
 
 # PostgreSQL 연동 통합 테스트 포함 실행
-TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/disaster_alert?schema=public npm test
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/disaster_alert?schema=public pnpm test
 ```
 
 ## 제공 API 요약

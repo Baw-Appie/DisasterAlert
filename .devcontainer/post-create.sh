@@ -24,12 +24,12 @@ EOF
 fi
 
 cd "${SERVER_DIR}"
-npm ci
-npm run prisma:generate
+pnpm install --frozen-lockfile
+pnpm run prisma:generate
 
 until pg_isready -h postgres -p 5432 -U postgres >/dev/null 2>&1; do
   echo "Waiting for PostgreSQL..."
   sleep 1
 done
 
-npm run prisma:migrate:deploy
+pnpm run prisma:migrate:deploy

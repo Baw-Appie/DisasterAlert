@@ -78,11 +78,11 @@
 
 #### 방법 A: Docker 기반 Dev Container 사용 (권장)
 1. 저장소를 클론한 뒤 VS Code / Cursor에서 열기
-2. **Reopen in Container** 선택 (`.devcontainer/`가 Node.js 24, PostgreSQL 17, Prisma 7 클라이언트 생성 및 마이그레이션을 자동 준비)
+2. **Reopen in Container** 선택 (`.devcontainer/`가 Node.js 24, `pnpm`, PostgreSQL 17, Prisma 7 클라이언트 생성 및 마이그레이션을 자동 준비)
 3. 컨테이너 터미널에서 서버 실행:
    ```bash
    cd server
-   npm run dev
+   pnpm run dev
    ```
 
 #### 방법 B: Docker Compose PostgreSQL + 로컬 Node.js 실행
@@ -93,16 +93,16 @@ docker compose up -d postgres
 
 cd server
 cp .env.example .env   # DATABASE_URL, APNs(.p8), TEST_PUSH_API_KEY 등 환경 변수 설정
-npm install
-npm run prisma:migrate:deploy
-npm run dev
+pnpm install
+pnpm run prisma:migrate:deploy
+pnpm run dev
 ```
 
 서버 린트 및 테스트 검증:
 ```bash
 cd server
-npm run lint
-npm test
+pnpm run lint
+pnpm test
 ```
 
 ### 5.2 iOS 앱 실행 (`ios/`)
