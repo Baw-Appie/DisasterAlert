@@ -4,7 +4,7 @@ import { ApnsClient } from './clients/apns.client.js';
 import { loadServerConfig } from './config/env.config.js';
 import { DevicesController } from './controllers/devices.controller.js';
 import { DeviceRepository } from './db/device.repository.js';
-import { openSqliteDatabase } from './db/sqlite.connection.js';
+import { createPrismaConnection } from './db/prisma.connection.js';
 import { registerDeviceRoutes } from './routes/devices.routes.js';
 import { registerHealthRoutes } from './routes/health.routes.js';
 import { ValidationError } from './services/device-validation.service.js';
@@ -12,14 +12,23 @@ import { PushNotificationService } from './services/push-notification.service.js
 
 export async function buildApp({
   config = loadServerConfig(),
-  database = null,
+  prismaClient = null,
+  deviceRepository = null,
   apnsClient = null,
   logger = false,
   rateLimitOptions = {},
 } = {}) {
-  const ownsDatabase = database === null;
-  const sqliteDatabase = database ?? openSqliteDatabase(config.databasePath);
-  const deviceRepository = new DeviceRepository(sqliteDatabase);
+  let ownedPrismaConnection = null;
+  let resolvedPrismaClient = prismaClient;
+  let resolvedDeviceRepository = deviceRepository;
+
+  if (!resolvedDeviceRepository) {
+    if (!resolvedPrismaClient) {
+      ownedPrismaConnection = createPrismaConnection(config.databaseUrl);
+      resolvedPrismaClient = ownedPrismaConnection.prisma;
+    }
+    resolvedDeviceRepository = new DeviceRepository(resolvedPrismaClient);
+  }
 
   let resolvedApnsClient = apnsClient;
   if (!resolvedApnsClient) {
@@ -39,13 +48,13 @@ export async function buildApp({
   }
 
   const pushNotificationService = new PushNotificationService({
-    deviceRepository,
+    deviceRepository: resolvedDeviceRepository,
     apnsClient: resolvedApnsClient,
   });
 
   const devicesController = new DevicesController({
     config,
-    deviceRepository,
+    deviceRepository: resolvedDeviceRepository,
     pushNotificationService,
   });
 
@@ -55,7 +64,8 @@ export async function buildApp({
     bodyLimit: config.bodyLimitBytes,
   });
 
-  app.decorate('deviceRepository', deviceRepository);
+  app.decorate('prisma', resolvedPrismaClient);
+  app.decorate('deviceRepository', resolvedDeviceRepository);
   app.decorate('pushNotificationService', pushNotificationService);
   app.decorate('apnsClient', resolvedApnsClient);
 
@@ -95,7 +105,7 @@ export async function buildApp({
     });
   });
 
-  await registerHealthRoutes(app, { deviceRepository });
+  await registerHealthRoutes(app, { deviceRepository: resolvedDeviceRepository });
   await registerDeviceRoutes(app, {
     devicesController,
     ...rateLimitOptions,
@@ -103,12 +113,8 @@ export async function buildApp({
 
   app.addHook('onClose', async () => {
     await resolvedApnsClient.close();
-    if (ownsDatabase && sqliteDatabase.isOpen !== false) {
-      try {
-        sqliteDatabase.close();
-      } catch {
-        // Ignore if database was already closed.
-      }
+    if (ownedPrismaConnection) {
+      await ownedPrismaConnection.close();
     }
   });
 

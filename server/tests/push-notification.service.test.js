@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { DeviceRepository } from '../src/db/device.repository.js';
-import { openSqliteDatabase } from '../src/db/sqlite.connection.js';
 import { validateDeviceRegistrationPayload } from '../src/services/device-validation.service.js';
 import { PushNotificationService } from '../src/services/push-notification.service.js';
+import { InMemoryDeviceRepository } from './helpers/in-memory-device.repository.js';
 
 function makeToken(seedNumber) {
   return String(seedNumber).padStart(64, '0');
@@ -11,8 +10,7 @@ function makeToken(seedNumber) {
 
 describe('PushNotificationService', () => {
   it('filters by region (00000, province, district) and keywords (block/allow), resolves Critical Alerts, and prunes invalid tokens', async () => {
-    const database = openSqliteDatabase(':memory:');
-    const repository = new DeviceRepository(database);
+    const repository = new InMemoryDeviceRepository();
 
     const tokenSandboxCritical = makeToken(1);
     const tokenProdNormal = makeToken(2);
@@ -22,7 +20,7 @@ describe('PushNotificationService', () => {
     const tokenOtherRegion = makeToken(6);
     const tokenInvalidDead = makeToken(7);
 
-    repository.upsertDevice(
+    await repository.upsertDevice(
       validateDeviceRegistrationPayload(
         {
           token: tokenSandboxCritical,
@@ -36,7 +34,7 @@ describe('PushNotificationService', () => {
       ),
     );
 
-    repository.upsertDevice(
+    await repository.upsertDevice(
       validateDeviceRegistrationPayload(
         {
           token: tokenProdNormal,
@@ -49,7 +47,7 @@ describe('PushNotificationService', () => {
       ),
     );
 
-    repository.upsertDevice(
+    await repository.upsertDevice(
       validateDeviceRegistrationPayload(
         {
           token: tokenBlockedByKeyword,
@@ -64,7 +62,7 @@ describe('PushNotificationService', () => {
       ),
     );
 
-    repository.upsertDevice(
+    await repository.upsertDevice(
       validateDeviceRegistrationPayload(
         {
           token: tokenAllowedByKeyword,
@@ -80,7 +78,7 @@ describe('PushNotificationService', () => {
       ),
     );
 
-    repository.upsertDevice(
+    await repository.upsertDevice(
       validateDeviceRegistrationPayload(
         {
           token: tokenAllowedUnmatched,
@@ -95,7 +93,7 @@ describe('PushNotificationService', () => {
       ),
     );
 
-    repository.upsertDevice(
+    await repository.upsertDevice(
       validateDeviceRegistrationPayload(
         {
           token: tokenOtherRegion,
@@ -108,7 +106,7 @@ describe('PushNotificationService', () => {
       ),
     );
 
-    repository.upsertDevice(
+    await repository.upsertDevice(
       validateDeviceRegistrationPayload(
         {
           token: tokenInvalidDead,
@@ -179,7 +177,7 @@ describe('PushNotificationService', () => {
     assert.equal(prodNormalCall.environment, 'production');
     assert.equal(prodNormalCall.payload.aps.sound, 'default');
 
-    assert.equal(repository.findDeviceByToken(tokenInvalidDead), null);
+    assert.equal(await repository.findDeviceByToken(tokenInvalidDead), null);
 
     dispatchedCalls.length = 0;
     await service.broadcastAlert({
@@ -193,6 +191,14 @@ describe('PushNotificationService', () => {
     );
     assert.equal(downgradedCriticalCall.payload.aps.sound, 'warning.caf');
 
-    database.close();
+    dispatchedCalls.length = 0;
+    const provinceSummary = await service.broadcastAlert({
+      title: '[안전안내] 서울 전역 호우 주의',
+      body: '서울 지역 하천 출입을 자제해 주세요.',
+      regionCodes: ['11000'],
+    });
+    assert.equal(provinceSummary.matchedCount, 5);
+    assert.equal(provinceSummary.filteredOutCount, 1);
+    assert.equal(provinceSummary.sentCount, 4);
   });
 });

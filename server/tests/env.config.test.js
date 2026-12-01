@@ -12,7 +12,7 @@ describe('loadServerConfig', () => {
       APNS_ENVIRONMENT: 'production',
       HOST: '0.0.0.0',
       PORT: '3000',
-      DATABASE_PATH: '/var/lib/DisasterAlert/devices.sqlite',
+      DATABASE_URL: 'postgresql://postgres:secret@db.internal:5432/disaster_alert?schema=public',
       TRUST_PROXY: 'true',
       TEST_PUSH_API_KEY: 'REPLACE_WITH_AT_LEAST_32_RANDOM_CHARACTERS',
     });
@@ -20,7 +20,7 @@ describe('loadServerConfig', () => {
     assert.deepEqual(config, {
       host: '0.0.0.0',
       port: 3000,
-      databasePath: '/var/lib/DisasterAlert/devices.sqlite',
+      databaseUrl: 'postgresql://postgres:secret@db.internal:5432/disaster_alert?schema=public',
       trustProxy: true,
       apnsEnvironment: 'production',
       testPushApiKey: 'REPLACE_WITH_AT_LEAST_32_RANDOM_CHARACTERS',
@@ -38,7 +38,10 @@ describe('loadServerConfig', () => {
     const config = loadServerConfig({});
     assert.equal(config.host, '0.0.0.0');
     assert.equal(config.port, 3000);
-    assert.equal(config.databasePath, '/var/lib/DisasterAlert/devices.sqlite');
+    assert.equal(
+      config.databaseUrl,
+      'postgresql://postgres:postgres@localhost:5432/disaster_alert?schema=public',
+    );
     assert.equal(config.trustProxy, false);
     assert.equal(config.apnsEnvironment, 'production');
     assert.equal(config.testPushApiKey, null);
@@ -46,7 +49,7 @@ describe('loadServerConfig', () => {
     assert.equal(config.bodyLimitBytes, 8192);
   });
 
-  it('rejects partial APNs configuration, short TEST_PUSH_API_KEY, and invalid values', () => {
+  it('rejects partial APNs configuration, short TEST_PUSH_API_KEY, invalid DATABASE_URL, and invalid values', () => {
     assert.throws(() => loadServerConfig({ APNS_TEAM_ID: 'TEAM123456' }), ConfigValidationError);
     assert.throws(() => loadServerConfig({}, { requireApns: true }), ConfigValidationError);
     assert.throws(
@@ -56,5 +59,14 @@ describe('loadServerConfig', () => {
     assert.throws(() => loadServerConfig({ APNS_ENVIRONMENT: 'staging' }), ConfigValidationError);
     assert.throws(() => loadServerConfig({ PORT: '70000' }), ConfigValidationError);
     assert.throws(() => loadServerConfig({ TRUST_PROXY: 'maybe' }), ConfigValidationError);
+    assert.throws(() => loadServerConfig({ DATABASE_URL: 'not-a-url' }), ConfigValidationError);
+    assert.throws(
+      () => loadServerConfig({ DATABASE_URL: 'file:./dev.sqlite' }),
+      ConfigValidationError,
+    );
+    assert.throws(
+      () => loadServerConfig({ DATABASE_URL: 'postgresql://localhost:5432/' }),
+      ConfigValidationError,
+    );
   });
 });

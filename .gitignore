@@ -16,6 +16,9 @@ pnpm-debug.log*
 coverage/
 dist/
 server/data/
+server/src/generated/
+server/secrets/*
+!server/secrets/.gitkeep
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal

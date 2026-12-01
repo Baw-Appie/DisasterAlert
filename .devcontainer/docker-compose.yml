@@ -1,0 +1,22 @@
+services:
+  devcontainer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ..:/workspaces/DisasterAlert:cached
+      - devcontainer_server_node_modules:/workspaces/DisasterAlert/server/node_modules
+    command: sleep infinity
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/disaster_alert?schema=public
+      APNS_ENVIRONMENT: sandbox
+      TRUST_PROXY: 'true'
+      TEST_PUSH_API_KEY: devcontainer-local-test-push-api-key-00000000
+
+volumes:
+  devcontainer_server_node_modules:

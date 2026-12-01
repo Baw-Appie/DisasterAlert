@@ -92,7 +92,7 @@ export class PushNotificationService {
   }
 
   async sendTestNotification({ token, title, body }) {
-    const device = this.deviceRepository.findDeviceByToken(token);
+    const device = await this.deviceRepository.findDeviceByToken(token);
     if (!device) {
       return {
         outcome: 'not_found',
@@ -120,7 +120,7 @@ export class PushNotificationService {
     }
 
     if (deliveryResult.isInvalidToken) {
-      this.deviceRepository.deleteDeviceByToken(device.token);
+      await this.deviceRepository.deleteDeviceByToken(device.token);
       return {
         outcome: 'invalid_token',
         reason: deliveryResult.reason,
@@ -142,7 +142,7 @@ export class PushNotificationService {
     concurrency = DEFAULT_BROADCAST_CONCURRENCY,
   }) {
     const validatedTargetRegions = validateRegionCodes(regionCodes);
-    const candidateDevices = this.#findRegionMatchedDevices(validatedTargetRegions);
+    const candidateDevices = await this.#findRegionMatchedDevices(validatedTargetRegions);
 
     const eligibleDevices = [];
     let filteredOutCount = 0;
@@ -184,7 +184,7 @@ export class PushNotificationService {
         if (deliveryResult.ok) {
           sentCount += 1;
         } else if (deliveryResult.isInvalidToken) {
-          this.deviceRepository.deleteDeviceByToken(device.token);
+          await this.deviceRepository.deleteDeviceByToken(device.token);
           invalidTokenRemovedCount += 1;
         } else {
           failedCount += 1;
@@ -205,15 +205,9 @@ export class PushNotificationService {
     };
   }
 
-  #findRegionMatchedDevices(targetRegionCodes) {
+  async #findRegionMatchedDevices(targetRegionCodes) {
     if (targetRegionCodes.includes(ALL_REGIONS_CODE)) {
-      const allDevicesQuery = this.deviceRepository.database.prepare(
-        'SELECT token FROM devices ORDER BY token ASC',
-      );
-      const tokenRows = allDevicesQuery.all();
-      return tokenRows
-        .map((row) => this.deviceRepository.findDeviceByToken(row.token))
-        .filter((device) => device !== null);
+      return this.deviceRepository.findAllDevices();
     }
 
     const directLookupCodes = new Set([ALL_REGIONS_CODE]);
@@ -228,27 +222,20 @@ export class PushNotificationService {
     }
 
     const matchedDevicesByToken = new Map();
-    for (const device of this.deviceRepository.findDevicesByRegionCodes(
+    const directDevices = await this.deviceRepository.findDevicesByRegionCodes(
       Array.from(directLookupCodes),
-    )) {
+    );
+    for (const device of directDevices) {
       matchedDevicesByToken.set(device.token, device);
     }
 
     if (provincePrefixes.size > 0) {
-      const prefixClauses = Array.from(provincePrefixes).map(() => 'region_code LIKE ?');
-      const prefixArgs = Array.from(provincePrefixes).map((prefix) => `${prefix}%`);
-      const prefixTokenRows = this.deviceRepository.database
-        .prepare(
-          `SELECT DISTINCT token FROM device_regions WHERE ${prefixClauses.join(' OR ')} ORDER BY token ASC`,
-        )
-        .all(...prefixArgs);
-
-      for (const row of prefixTokenRows) {
-        if (!matchedDevicesByToken.has(row.token)) {
-          const hydratedDevice = this.deviceRepository.findDeviceByToken(row.token);
-          if (hydratedDevice) {
-            matchedDevicesByToken.set(hydratedDevice.token, hydratedDevice);
-          }
+      const prefixDevices = await this.deviceRepository.findDevicesByRegionPrefixes(
+        Array.from(provincePrefixes),
+      );
+      for (const device of prefixDevices) {
+        if (!matchedDevicesByToken.has(device.token)) {
+          matchedDevicesByToken.set(device.token, device);
         }
       }
     }

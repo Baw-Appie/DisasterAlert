@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { buildApp } from '../src/app.js';
 import { loadServerConfig } from '../src/config/env.config.js';
+import { InMemoryDeviceRepository } from './helpers/in-memory-device.repository.js';
 
 const TOKEN_A = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 const TOKEN_B = 'fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210';
@@ -27,9 +28,10 @@ describe('Fastify device and health API routes', () => {
       apnsId: 'apns-1',
     }),
     rateLimitOptions = {},
+    deviceRepository = new InMemoryDeviceRepository(),
   } = {}) {
     const config = loadServerConfig({
-      DATABASE_PATH: ':memory:',
+      DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/disaster_alert?schema=public',
       APNS_ENVIRONMENT: 'production',
       TRUST_PROXY: 'true',
       TEST_PUSH_API_KEY: TEST_API_KEY,
@@ -47,22 +49,32 @@ describe('Fastify device and health API routes', () => {
 
     const app = await buildApp({
       config,
+      deviceRepository,
       apnsClient: mockApnsClient,
       rateLimitOptions,
     });
     activeApps.push(app);
-    return { app, recordedNotifications };
+    return { app, deviceRepository, recordedNotifications };
   }
 
-  it('serves GET /health with 200 OK', async () => {
-    const { app } = await createTestServer();
-    const response = await app.inject({
+  it('serves GET /health with 200 OK when database is healthy and 503 when unavailable', async () => {
+    const { app, deviceRepository } = await createTestServer();
+    const okResponse = await app.inject({
       method: 'GET',
       url: '/health',
     });
 
-    assert.equal(response.statusCode, 200);
-    assert.deepEqual(response.json(), { status: 'ok' });
+    assert.equal(okResponse.statusCode, 200);
+    assert.deepEqual(okResponse.json(), { status: 'ok' });
+
+    deviceRepository.healthy = false;
+    const unavailableResponse = await app.inject({
+      method: 'GET',
+      url: '/health',
+    });
+
+    assert.equal(unavailableResponse.statusCode, 503);
+    assert.deepEqual(unavailableResponse.json(), { status: 'unavailable' });
   });
 
   it('registers, updates, clears keyword filters, and unregisters devices with 204 No Content', async () => {
@@ -82,7 +94,7 @@ describe('Fastify device and health API routes', () => {
     assert.equal(createResponse.statusCode, 204);
     assert.equal(createResponse.body, '');
 
-    const storedInitial = app.deviceRepository.findDeviceByToken(TOKEN_A);
+    const storedInitial = await app.deviceRepository.findDeviceByToken(TOKEN_A);
     assert.equal(storedInitial.environment, 'sandbox');
     assert.deepEqual(storedInitial.regionCodes, ['11500']);
     assert.equal(storedInitial.alertMode, 'normal');
@@ -103,7 +115,7 @@ describe('Fastify device and health API routes', () => {
     });
     assert.equal(updateCriticalWithKeywords.statusCode, 204);
 
-    const storedUpdated = app.deviceRepository.findDeviceByToken(TOKEN_A);
+    const storedUpdated = await app.deviceRepository.findDeviceByToken(TOKEN_A);
     assert.equal(storedUpdated.environment, 'production');
     assert.deepEqual(storedUpdated.regionCodes, ['11500', '11680']);
     assert.equal(storedUpdated.alertMode, 'critical');
@@ -124,7 +136,7 @@ describe('Fastify device and health API routes', () => {
     });
     assert.equal(clearKeywordsByOmitting.statusCode, 204);
 
-    const storedCleared = app.deviceRepository.findDeviceByToken(TOKEN_A);
+    const storedCleared = await app.deviceRepository.findDeviceByToken(TOKEN_A);
     assert.deepEqual(storedCleared.regionCodes, ['00000']);
     assert.equal(storedCleared.keywordFilterMode, 'none');
     assert.deepEqual(storedCleared.keywords, []);
@@ -136,7 +148,7 @@ describe('Fastify device and health API routes', () => {
       payload: { token: TOKEN_A },
     });
     assert.equal(deleteExisting.statusCode, 204);
-    assert.equal(app.deviceRepository.findDeviceByToken(TOKEN_A), null);
+    assert.equal(await app.deviceRepository.findDeviceByToken(TOKEN_A), null);
 
     const deleteMissing = await app.inject({
       method: 'DELETE',
@@ -361,7 +373,7 @@ describe('Fastify device and health API routes', () => {
       payload: { token: TOKEN_A },
     });
     assert.equal(upstreamFailure.statusCode, 502);
-    assert.notEqual(app.deviceRepository.findDeviceByToken(TOKEN_A), null);
+    assert.notEqual(await app.deviceRepository.findDeviceByToken(TOKEN_A), null);
 
     simulatedOutcome = 'unregistered';
     const invalidTokenResponse = await app.inject({
@@ -374,7 +386,7 @@ describe('Fastify device and health API routes', () => {
       payload: { token: TOKEN_A },
     });
     assert.equal(invalidTokenResponse.statusCode, 410);
-    assert.equal(app.deviceRepository.findDeviceByToken(TOKEN_A), null);
+    assert.equal(await app.deviceRepository.findDeviceByToken(TOKEN_A), null);
 
     simulatedOutcome = 'ok';
     for (let attempt = 0; attempt < 10; attempt += 1) {

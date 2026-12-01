@@ -38,13 +38,13 @@ export class DevicesController {
       request.body,
       this.config.apnsEnvironment,
     );
-    this.deviceRepository.upsertDevice(registration);
+    await this.deviceRepository.upsertDevice(registration);
     return reply.code(204).send();
   }
 
   async unregisterDevice(request, reply) {
     const { token } = validateDeviceDeletionPayload(request.body);
-    this.deviceRepository.deleteDeviceByToken(token);
+    await this.deviceRepository.deleteDeviceByToken(token);
     return reply.code(204).send();
   }
 
