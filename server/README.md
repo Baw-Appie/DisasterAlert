@@ -40,8 +40,15 @@ pnpm run dev
 전체 스택(PostgreSQL + 서버 컨테이너)을 한 번에 실행하려면 저장소 루트에서 아래 명령을 사용합니다:
 
 ```bash
-docker compose up --build
+docker compose up -d --build
 ```
+
+`docker compose`는 `postgres` → `migrate`(`prisma migrate deploy` 1회 실행 후 종료) → `server` 순서로 기동합니다. 서버 이미지는 멀티 스테이지로 빌드되어 런타임에는 운영 의존성만 포함하고, 비루트(`node`) 사용자로 실행되며 `/health` 기반 `HEALTHCHECK`가 설정되어 있습니다.
+
+- **APNs·테스트 API 키**: `server/.env`가 있으면 서버 컨테이너가 읽습니다(없으면 APNs 비활성 상태로 기동). `DATABASE_URL`, `HOST`, `PORT`는 Compose가 덮어씁니다. `.env.example`을 복사했다면 `TEST_PUSH_API_KEY`와 `APNS_*` 자리표시자 값을 반드시 실제 값으로 바꾸거나 지우세요.
+- **APNs 인증 키(`.p8`)**: `server/secrets/`에 넣고 `APNS_PRIVATE_KEY_PATH=/run/secrets/AuthKey_<KEY_ID>.p8`로 지정합니다. 이 디렉터리는 읽기 전용으로 마운트되며 Git·Docker 빌드 컨텍스트에서 제외됩니다.
+- **포트·DB 계정**: 저장소 루트 `.env`(또는 셸 환경 변수)에서 `SERVER_PORT`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`를 바꿀 수 있습니다. 운영 배포 시 `POSTGRES_PASSWORD`는 반드시 변경하세요. PostgreSQL 포트는 `127.0.0.1`에만 바인딩됩니다.
+- **프록시 신뢰**: 리버스 프록시 뒤에서 운영할 때만 `server/.env`에 `TRUST_PROXY=true`를 설정하세요.
 
 ## 환경 변수
 
