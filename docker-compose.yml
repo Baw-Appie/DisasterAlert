@@ -1,3 +1,5 @@
+name: disaster-alert
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -7,7 +9,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-disaster_alert}
     ports:
-      - '${POSTGRES_PORT:-5432}:5432'
+      # 로컬 개발용(호스트 Node.js에서 접속). 외부에는 노출하지 않도록 loopback에만 바인딩합니다.
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -20,21 +23,40 @@ services:
       timeout: 5s
       retries: 10
 
-  server:
+  # 서버 기동 전에 `prisma migrate deploy`를 1회 실행하고 종료합니다.
+  migrate:
     build:
       context: ./server
-      dockerfile: Dockerfile
-    restart: unless-stopped
+      target: migrate
     depends_on:
       postgres:
         condition: service_healthy
     environment:
+      DATABASE_URL: &database_url postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-disaster_alert}?schema=public
+    restart: 'no'
+
+  server:
+    build:
+      context: ./server
+      target: runtime
+    image: disaster-alert-server:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    # APNs 자격 증명(APNS_TEAM_ID 등)과 TEST_PUSH_API_KEY는 server/.env에서 읽습니다. (없으면 APNs 비활성)
+    env_file:
+      - path: ./server/.env
+        required: false
+    environment:
       HOST: 0.0.0.0
       PORT: 3000
-      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-disaster_alert}?schema=public
-      APNS_ENVIRONMENT: ${APNS_ENVIRONMENT:-production}
-      TRUST_PROXY: ${TRUST_PROXY:-true}
-      TEST_PUSH_API_KEY: ${TEST_PUSH_API_KEY:-}
+      DATABASE_URL: *database_url
+    volumes:
+      # APNs 인증 키(.p8)는 server/secrets/에 두고 APNS_PRIVATE_KEY_PATH=/run/secrets/AuthKey_<KEY_ID>.p8 로 지정합니다.
+      - ./server/secrets:/run/secrets:ro
     ports:
       - '${SERVER_PORT:-3000}:3000'
 

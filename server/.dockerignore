@@ -11,3 +11,4 @@ data
 *.sqlite-wal
 *.p8
 .DS_Store
+secrets
