@@ -173,6 +173,7 @@ struct NearbyAlertsView: View {
                     hasMore: viewModel.pagination.hasMore,
                     isLoadingMore: viewModel.pagination.isLoadingMore,
                     errorMessage: viewModel.pagination.loadMoreErrorMessage,
+                    completionText: "주변 재난문자를 모두 불러왔습니다",
                     onLoadMore: {
                         Task {
                             await viewModel.loadMoreAlerts()

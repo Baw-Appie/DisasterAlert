@@ -99,7 +99,8 @@ struct AlertFeedView: View {
                     hasMore: pagination.hasMore,
                     isLoadingMore: pagination.isLoadingMore,
                     errorMessage: pagination.loadMoreErrorMessage,
-                    progressVerb: "확인",
+                    progressVerb: "불러옴",
+                    completionText: "최근 알림을 모두 불러왔습니다",
                     onLoadMore: {
                         Task {
                             await viewModel.loadMoreAlerts()
@@ -143,12 +144,10 @@ struct AlertFeedView: View {
             .font(.caption)
             .foregroundStyle(.secondary)
 
+            // 위 "표시 N건"은 맞춤 필터 적용 후, 이 줄은 필터 적용 전 서버에서 불러온 건수다.
             Text(
-                "최근 알림 " + AlertPaginationText.progress(
-                    loadedCount: viewModel.pagination.loadedCount,
-                    totalCount: viewModel.pagination.totalCount,
-                    verb: "확인"
-                )
+                "불러온 최근 알림 \(viewModel.pagination.loadedCount.formatted()) / " +
+                "\(viewModel.pagination.totalCount.formatted())건 (필터 적용 전)"
             )
             .font(.caption)
             .foregroundStyle(.secondary)

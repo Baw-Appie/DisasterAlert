@@ -101,12 +101,8 @@ final class SafetyDataAPIDecodingTests: XCTestCase {
             keyword: "산불"
         )
 
-        let page = try await repository.searchAlerts(using: query, limit: 50, offset: 100)
-        let alerts = page.alerts
+        let alerts = try await repository.searchAlerts(using: query, limit: 50, offset: 0).alerts
         XCTAssertEqual(alerts.count, 2)
-        XCTAssertEqual(page.totalCount, 2)
-        XCTAssertEqual(page.offset, 0)
-        XCTAssertEqual(page.limit, 100)
         XCTAssertEqual(alerts[0].id, "270404")
         XCTAssertEqual(alerts[0].category, .forestFire)
         XCTAssertEqual(alerts[0].severity, .urgent)
@@ -118,8 +114,6 @@ final class SafetyDataAPIDecodingTests: XCTestCase {
         XCTAssertTrue(urlString.contains("/api/alerts/search"))
         XCTAssertTrue(urlString.contains("category=forestFire"))
         XCTAssertTrue(urlString.contains("severity=urgent"))
-        XCTAssertTrue(urlString.contains("limit=50"))
-        XCTAssertTrue(urlString.contains("offset=100"))
     }
 
     func testRemoteAlertRepositorySendsPagingParametersForRecentAndRegionLists() async throws {

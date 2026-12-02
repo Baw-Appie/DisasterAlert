@@ -217,6 +217,7 @@ struct AlertSearchView: View {
                 hasMore: viewModel.pagination.hasMore,
                 isLoadingMore: viewModel.pagination.isLoadingMore,
                 errorMessage: viewModel.pagination.loadMoreErrorMessage,
+                completionText: "검색 결과를 모두 불러왔습니다",
                 onLoadMore: {
                     Task {
                         await viewModel.loadMoreResults()
