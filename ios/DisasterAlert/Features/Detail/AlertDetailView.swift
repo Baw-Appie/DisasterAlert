@@ -39,7 +39,7 @@ struct AlertDetailView: View {
             }
 
             Section("상세 정보") {
-                LabeledContent("알림 유형", value: alert.category.displayName)
+                LabeledContent("알림 유형", value: alert.categoryDetailText)
                 LabeledContent("긴급 등급", value: alert.severity.displayName)
                 LabeledContent("알림 시간", value: AlertDateFormatter.detailString(from: alert.issuedAt))
                 LabeledContent("발송 기관", value: alert.senderName)

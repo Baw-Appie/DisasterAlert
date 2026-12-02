@@ -89,7 +89,7 @@ struct AlertFeedView: View {
             }
         }
         .refreshable {
-            await viewModel.loadAlerts()
+            await viewModel.loadAlerts(forceRefresh: true)
         }
     }
 

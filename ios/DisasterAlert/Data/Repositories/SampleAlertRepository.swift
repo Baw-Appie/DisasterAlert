@@ -1,25 +1,88 @@
 import Foundation
 
-public enum AlertRepositoryError: LocalizedError {
+public enum AlertRepositoryError: LocalizedError, Equatable {
+    case invalidEndpoint
     case networkUnavailable
+    case invalidResponse
+    case badRequest(detail: String?)
+    case serviceUnavailable(detail: String?)
+    case upstreamUnavailable
+    case serverError(statusCode: Int)
 
     public var errorDescription: String? {
         switch self {
+        case .invalidEndpoint:
+            return "API 서버 주소 형식이 올바르지 않습니다. 설정에서 서버 주소를 확인해주세요."
         case .networkUnavailable:
-            return "서버와 연결할 수 없습니다. 네트워크 상태를 확인한 뒤 다시 시도해주세요."
+            return "서버와 연결할 수 없습니다. Node.js 서버 실행 상태와 네트워크 연결을 확인한 뒤 다시 시도해주세요."
+        case .invalidResponse:
+            return "서버 응답 데이터를 해석할 수 없습니다. 잠시 후 다시 시도해주세요."
+        case .badRequest(let detail):
+            return detail ?? "요청 조건이 올바르지 않습니다. 검색 조건을 다시 확인해주세요."
+        case .serviceUnavailable:
+            return "서버에 재난안전데이터 API 키(SAFETYDATA_API_KEY)가 설정되지 않았습니다."
+        case .upstreamUnavailable:
+            return "재난안전데이터 공유플랫폼 응답이 지연되고 있습니다. 잠시 후 다시 시도해주세요."
+        case .serverError(let statusCode):
+            return "서버 처리 중 오류가 발생했습니다. (HTTP \(statusCode))"
         }
     }
 }
 
 public protocol AlertRepositoryProtocol: Sendable {
-    func fetchRecentAlerts() async throws -> [DisasterAlert]
+    func fetchRecentAlerts(limit: Int, refresh: Bool) async throws -> [DisasterAlert]
+    func searchAlerts(using query: AlertSearchQuery, limit: Int) async throws -> [DisasterAlert]
+    func fetchAlertsByRegion(regionQuery: String, limit: Int) async throws -> [DisasterAlert]
+}
+
+public extension AlertRepositoryProtocol {
+    func fetchRecentAlerts() async throws -> [DisasterAlert] {
+        try await fetchRecentAlerts(limit: 250, refresh: false)
+    }
 }
 
 public struct SampleAlertRepository: AlertRepositoryProtocol {
     public init() {}
 
-    public func fetchRecentAlerts() async throws -> [DisasterAlert] {
-        Self.sampleAlerts
+    public func fetchRecentAlerts(limit: Int = 250, refresh: Bool = false) async throws -> [DisasterAlert] {
+        Array(Self.sampleAlerts.prefix(limit))
+    }
+
+    public func searchAlerts(using query: AlertSearchQuery, limit: Int = 200) async throws -> [DisasterAlert] {
+        let filtered = Self.sampleAlerts.filter { alert in
+            matchesSampleQuery(alert: alert, query: query)
+        }
+        return Array(filtered.prefix(limit))
+    }
+
+    public func fetchAlertsByRegion(regionQuery: String, limit: Int = 100) async throws -> [DisasterAlert] {
+        let query = AlertSearchQuery(selectedProvinceName: regionQuery)
+        return try await searchAlerts(using: query, limit: limit)
+    }
+
+    private func matchesSampleQuery(alert: DisasterAlert, query: AlertSearchQuery) -> Bool {
+        if let category = query.selectedCategory, alert.category != category {
+            return false
+        }
+        if let severity = query.selectedSeverity, alert.severity != severity {
+            return false
+        }
+        if let regionText = query.regionQueryText, !alert.targetRegions.isEmpty {
+            let matchedRegion = alert.targetRegions.contains { region in
+                region.displayName.localizedCaseInsensitiveContains(regionText) ||
+                    region.provinceName.localizedCaseInsensitiveContains(regionText)
+            }
+            if !matchedRegion {
+                return false
+            }
+        }
+        if let keyword = query.trimmedKeyword {
+            let haystack = "\(alert.message) \(alert.senderName) \(alert.categoryDetailText)"
+            if !haystack.localizedCaseInsensitiveContains(keyword) {
+                return false
+            }
+        }
+        return true
     }
 
     public static let sampleAlerts: [DisasterAlert] = primarySampleAlerts + secondarySampleAlerts

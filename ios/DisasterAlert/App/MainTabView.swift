@@ -1,0 +1,61 @@
+import SwiftUI
+
+enum AppTab: Hashable {
+    case feed
+    case nearby
+    case search
+    case settings
+}
+
+struct MainTabView: View {
+    @Bindable var settingsStore: SettingsStore
+    let alertRepository: AlertRepositoryProtocol
+    let regionCatalogProvider: RegionCatalogProviding
+
+    @State private var selectedTab: AppTab = .feed
+
+    var body: some View {
+        TabView(selection: $selectedTab) {
+            AlertFeedView(
+                settingsStore: settingsStore,
+                alertRepository: alertRepository,
+                regionCatalogProvider: regionCatalogProvider
+            )
+            .tabItem {
+                Label("맞춤 알림", systemImage: "bell.badge")
+            }
+            .tag(AppTab.feed)
+
+            NearbyAlertsView(
+                alertRepository: alertRepository,
+                onSwitchToSettingsTab: {
+                    selectedTab = .settings
+                }
+            )
+            .tabItem {
+                Label("주변 알림", systemImage: "location.fill")
+            }
+            .tag(AppTab.nearby)
+
+            AlertSearchView(
+                alertRepository: alertRepository,
+                regionCatalogProvider: regionCatalogProvider
+            )
+            .tabItem {
+                Label("통합 검색", systemImage: "magnifyingglass")
+            }
+            .tag(AppTab.search)
+
+            NavigationStack {
+                SettingsView(
+                    settingsStore: settingsStore,
+                    regionCatalogProvider: regionCatalogProvider
+                )
+            }
+            .tabItem {
+                Label("설정", systemImage: "gearshape")
+            }
+            .tag(AppTab.settings)
+        }
+    }
+}
