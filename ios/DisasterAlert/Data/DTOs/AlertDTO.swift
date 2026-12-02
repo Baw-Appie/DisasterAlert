@@ -10,6 +10,15 @@ public struct AlertListResponseDTO: Decodable, Sendable {
     public func toDomainAlerts() -> [DisasterAlert] {
         alerts.map { $0.toDomainModel() }
     }
+
+    public func toDomainPage() -> AlertPage {
+        AlertPage(
+            alerts: toDomainAlerts(),
+            totalCount: totalCount,
+            offset: offset,
+            limit: limit
+        )
+    }
 }
 
 public struct SingleAlertResponseDTO: Decodable, Sendable {

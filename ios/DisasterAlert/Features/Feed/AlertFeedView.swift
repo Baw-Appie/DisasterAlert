@@ -69,12 +69,18 @@ struct AlertFeedView: View {
     }
 
     private func alertListContent(_ alerts: [DisasterAlert]) -> some View {
-        List {
+        let pagination = viewModel.pagination
+
+        return List {
             Section {
                 filterSummaryRow(count: alerts.count)
             }
 
-            Section("최근 알림 (\(alerts.count)건)") {
+            Section("최근 알림 (\(alerts.count.formatted())건)") {
+                if alerts.isEmpty {
+                    unmatchedLoadedPagesRow
+                }
+
                 ForEach(alerts) { alert in
                     NavigationLink(value: alert) {
                         AlertRowView(
@@ -86,11 +92,35 @@ struct AlertFeedView: View {
                         )
                     }
                 }
+
+                AlertPaginationFooter(
+                    loadedCount: pagination.loadedCount,
+                    totalCount: pagination.totalCount,
+                    hasMore: pagination.hasMore,
+                    isLoadingMore: pagination.isLoadingMore,
+                    errorMessage: pagination.loadMoreErrorMessage,
+                    onLoadMore: {
+                        Task {
+                            await viewModel.loadMoreAlerts()
+                        }
+                    }
+                )
             }
         }
         .refreshable {
             await viewModel.loadAlerts(forceRefresh: true)
         }
+    }
+
+    private var unmatchedLoadedPagesRow: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("불러온 알림 중 맞춤 필터에 맞는 항목이 아직 없습니다.")
+                .font(.subheadline.weight(.medium))
+            Text("아래 '더 보기'로 이전 알림을 이어서 확인해보세요.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 4)
     }
 
     private func filterSummaryRow(count: Int) -> some View {
@@ -99,7 +129,7 @@ struct AlertFeedView: View {
                 Label("적용 중인 맞춤 필터", systemImage: "line.3.horizontal.decrease.circle")
                     .font(.subheadline.weight(.semibold))
                 Spacer()
-                Text("표시 \(count)건")
+                Text("표시 \(count.formatted())건")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -111,6 +141,17 @@ struct AlertFeedView: View {
             )
             .font(.caption)
             .foregroundStyle(.secondary)
+
+            Text(
+                "최근 알림 " + AlertPaginationText.progress(
+                    loadedCount: viewModel.pagination.loadedCount,
+                    totalCount: viewModel.pagination.totalCount,
+                    verb: "확인"
+                )
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .accessibilityIdentifier("feedPaginationProgressText")
         }
         .padding(.vertical, 2)
     }

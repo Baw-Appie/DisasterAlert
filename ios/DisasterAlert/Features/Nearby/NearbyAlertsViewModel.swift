@@ -4,15 +4,26 @@ import Observation
 @Observable
 @MainActor
 final class NearbyAlertsViewModel {
-    private(set) var nearbyAlerts: [DisasterAlert] = []
-    private(set) var isLoadingAlerts = false
-    private(set) var errorMessage: String?
-    private var lastLoadedRegionQuery: String?
+    let pagination: AlertPaginationController
+    @ObservationIgnored private var lastLoadedRegionQuery: String?
 
     private let alertRepository: AlertRepositoryProtocol
 
-    init(alertRepository: AlertRepositoryProtocol) {
+    init(alertRepository: AlertRepositoryProtocol, pageSize: Int = AlertPageSize.nearby) {
         self.alertRepository = alertRepository
+        self.pagination = AlertPaginationController(pageSize: pageSize)
+    }
+
+    var nearbyAlerts: [DisasterAlert] {
+        pagination.alerts
+    }
+
+    var isLoadingAlerts: Bool {
+        pagination.isLoadingFirstPage
+    }
+
+    var errorMessage: String? {
+        pagination.firstPageErrorMessage
     }
 
     func loadAlerts(for location: CurrentLocation, force: Bool = false) async {
@@ -21,19 +32,20 @@ final class NearbyAlertsViewModel {
             return
         }
 
-        isLoadingAlerts = true
-        errorMessage = nil
-
-        do {
-            nearbyAlerts = try await alertRepository.fetchAlertsByRegion(
+        let repository = alertRepository
+        await pagination.loadFirstPage { offset, limit in
+            try await repository.fetchAlertsByRegion(
                 regionQuery: regionQuery,
-                limit: 150
+                limit: limit,
+                offset: offset
             )
-            lastLoadedRegionQuery = regionQuery
-        } catch {
-            errorMessage = error.localizedDescription
         }
+        if pagination.firstPageErrorMessage == nil {
+            lastLoadedRegionQuery = regionQuery
+        }
+    }
 
-        isLoadingAlerts = false
+    func loadMoreAlerts() async {
+        await pagination.loadNextPage()
     }
 }

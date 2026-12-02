@@ -156,9 +156,15 @@ struct NearbyAlertsView: View {
                         Label(location.displayName, systemImage: "location.fill")
                             .font(.subheadline.weight(.semibold))
                         Spacer()
-                        Text("\(viewModel.nearbyAlerts.count)건")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        Text(
+                            AlertPaginationText.progress(
+                                loadedCount: viewModel.pagination.loadedCount,
+                                totalCount: viewModel.pagination.totalCount
+                            )
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("nearbyPaginationProgressText")
                     }
                 }
 
@@ -168,6 +174,19 @@ struct NearbyAlertsView: View {
                             AlertRowView(alert: alert, matchedKeywords: [])
                         }
                     }
+
+                    AlertPaginationFooter(
+                        loadedCount: viewModel.pagination.loadedCount,
+                        totalCount: viewModel.pagination.totalCount,
+                        hasMore: viewModel.pagination.hasMore,
+                        isLoadingMore: viewModel.pagination.isLoadingMore,
+                        errorMessage: viewModel.pagination.loadMoreErrorMessage,
+                        onLoadMore: {
+                            Task {
+                                await viewModel.loadMoreAlerts()
+                            }
+                        }
+                    )
                 }
             }
             .refreshable {

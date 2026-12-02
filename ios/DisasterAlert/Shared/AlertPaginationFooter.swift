@@ -1,0 +1,72 @@
+import SwiftUI
+
+enum AlertPaginationText {
+    /// "전체 N건 중 M건 표시" 형식의 진행 문구.
+    static func progress(loadedCount: Int, totalCount: Int, verb: String = "표시") -> String {
+        "전체 \(totalCount.formatted())건 중 \(loadedCount.formatted())건 \(verb)"
+    }
+}
+
+/// 목록 하단 페이지네이션 행.
+///
+/// 행이 화면에 나타나면 한 번 자동으로 다음 페이지를 요청하고(무한 스크롤),
+/// 불러온 뒤에도 행이 계속 보이거나 자동 로드가 실패하면 "더 보기"·"다시 시도" 버튼으로 이어서 불러올 수 있다.
+struct AlertPaginationFooter: View {
+    let loadedCount: Int
+    let totalCount: Int
+    let hasMore: Bool
+    let isLoadingMore: Bool
+    let errorMessage: String?
+    let onLoadMore: () -> Void
+
+    var body: some View {
+        content
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+            .onAppear {
+                guard hasMore, !isLoadingMore, errorMessage == nil else { return }
+                onLoadMore()
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if isLoadingMore {
+            HStack(spacing: 8) {
+                ProgressView()
+                Text("이전 재난문자를 더 불러오는 중입니다...")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+        } else if let errorMessage {
+            VStack(spacing: 8) {
+                Label("다음 목록을 불러오지 못했습니다", systemImage: "exclamationmark.triangle")
+                    .font(.footnote.weight(.semibold))
+                Text(errorMessage)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                Button("다시 시도", action: onLoadMore)
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("paginationRetryButton")
+            }
+        } else if hasMore {
+            Button(action: onLoadMore) {
+                VStack(spacing: 2) {
+                    Label("더 보기", systemImage: "chevron.down")
+                        .font(.subheadline.weight(.semibold))
+                    Text(AlertPaginationText.progress(loadedCount: loadedCount, totalCount: totalCount))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .accessibilityIdentifier("paginationLoadMoreButton")
+        } else {
+            Text("모든 재난문자를 불러왔습니다 (총 \(totalCount.formatted())건)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+}

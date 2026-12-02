@@ -181,7 +181,9 @@ struct AlertSearchView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
             }
-        } else if viewModel.results.isEmpty && viewModel.hasSearched {
+        } else if !viewModel.pagination.hasLoadedFirstPage {
+            EmptyView()
+        } else if viewModel.results.isEmpty {
             Section {
                 VStack(spacing: 8) {
                     Image(systemName: "doc.text.magnifyingglass")
@@ -197,11 +199,36 @@ struct AlertSearchView: View {
                 .padding(.vertical, 20)
             }
         } else {
-            Section("검색 결과 (\(viewModel.results.count)건)") {
+            Section {
                 ForEach(viewModel.results) { alert in
                     NavigationLink(value: alert) {
                         AlertRowView(alert: alert, matchedKeywords: [])
                     }
+                }
+
+                AlertPaginationFooter(
+                    loadedCount: viewModel.pagination.loadedCount,
+                    totalCount: viewModel.pagination.totalCount,
+                    hasMore: viewModel.pagination.hasMore,
+                    isLoadingMore: viewModel.pagination.isLoadingMore,
+                    errorMessage: viewModel.pagination.loadMoreErrorMessage,
+                    onLoadMore: {
+                        Task {
+                            await viewModel.loadMoreResults()
+                        }
+                    }
+                )
+            } header: {
+                HStack {
+                    Text("검색 결과")
+                    Spacer()
+                    Text(
+                        AlertPaginationText.progress(
+                            loadedCount: viewModel.pagination.loadedCount,
+                            totalCount: viewModel.pagination.totalCount
+                        )
+                    )
+                    .accessibilityIdentifier("searchPaginationProgressText")
                 }
             }
         }

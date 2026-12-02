@@ -4,37 +4,47 @@ import Observation
 @Observable
 @MainActor
 final class AlertFeedViewModel {
-    private(set) var allAlerts: [DisasterAlert] = []
-    private(set) var isLoading = false
-    private(set) var errorMessage: String?
     var isLocationPermissionDenied = false
 
+    let pagination: AlertPaginationController
     private let alertRepository: AlertRepositoryProtocol
     private let filterService: AlertFilterService
 
     init(
         alertRepository: AlertRepositoryProtocol,
-        filterService: AlertFilterService = AlertFilterService()
+        filterService: AlertFilterService = AlertFilterService(),
+        pageSize: Int = AlertPageSize.feed
     ) {
         self.alertRepository = alertRepository
         self.filterService = filterService
+        self.pagination = AlertPaginationController(pageSize: pageSize)
+    }
+
+    var allAlerts: [DisasterAlert] {
+        pagination.alerts
+    }
+
+    var isLoading: Bool {
+        pagination.isLoadingFirstPage
+    }
+
+    var errorMessage: String? {
+        pagination.firstPageErrorMessage
     }
 
     func loadAlerts(forceRefresh: Bool = false) async {
-        isLoading = true
-        errorMessage = nil
-
-        do {
-            let fetchedAlerts = try await alertRepository.fetchRecentAlerts(
-                limit: 250,
-                refresh: forceRefresh
+        let repository = alertRepository
+        await pagination.loadFirstPage { offset, limit in
+            try await repository.fetchRecentAlerts(
+                limit: limit,
+                offset: offset,
+                refresh: forceRefresh && offset == 0
             )
-            allAlerts = fetchedAlerts
-        } catch {
-            errorMessage = error.localizedDescription
         }
+    }
 
-        isLoading = false
+    func loadMoreAlerts() async {
+        await pagination.loadNextPage()
     }
 
     func filteredAlerts(using rule: AlertFilterRule) -> [DisasterAlert] {
@@ -58,12 +68,19 @@ final class AlertFeedViewModel {
         if let errorMessage {
             return .error(message: errorMessage)
         }
+        if !pagination.hasLoadedFirstPage {
+            return .loading
+        }
         if isLocationPermissionDenied {
             return .permissionDenied
         }
         if filteredList.isEmpty {
-            let emptyReason: EmptyFeedReason = rule.isAlertEnabled ? .noMatchingAlerts : .alertsMuted
-            return .empty(reason: emptyReason)
+            guard rule.isAlertEnabled else {
+                return .empty(reason: .alertsMuted)
+            }
+            // 불러온 페이지에는 맞춤 조건 일치 항목이 없지만 서버에 이전 알림이 남아 있으면
+            // 목록 화면을 유지해 "더 보기"로 이어서 확인할 수 있게 한다.
+            return pagination.hasMore ? .loaded : .empty(reason: .noMatchingAlerts)
         }
         return .loaded
     }
