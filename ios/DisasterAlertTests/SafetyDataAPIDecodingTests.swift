@@ -116,6 +116,41 @@ final class SafetyDataAPIDecodingTests: XCTestCase {
         XCTAssertTrue(urlString.contains("severity=urgent"))
     }
 
+    func testRemoteAlertRepositorySendsPagingParametersForSearch() async throws {
+        let pagedServerJSON = """
+        {
+          "alerts": [],
+          "totalCount": 320,
+          "limit": 50,
+          "offset": 100,
+          "syncedAt": null
+        }
+        """
+        let recorder = RequestRecorder()
+        let stubSession = StubHTTPClient(statusCode: 200, responseJSON: pagedServerJSON, recorder: recorder)
+        let baseURL = try XCTUnwrap(URL(string: "http://127.0.0.1:3000"))
+        let repository = RemoteAlertRepository(
+            apiClient: APIClient(session: stubSession, baseURLProvider: { baseURL })
+        )
+
+        let page = try await repository.searchAlerts(
+            using: AlertSearchQuery(keyword: "호우"),
+            limit: 50,
+            offset: 100
+        )
+        XCTAssertEqual(page.totalCount, 320)
+        XCTAssertEqual(page.offset, 100)
+        XCTAssertEqual(page.limit, 50)
+
+        let recordedSearchURL = await recorder.lastURL
+        let searchURL = try XCTUnwrap(recordedSearchURL)
+        let searchItems = try XCTUnwrap(URLComponents(url: searchURL, resolvingAgainstBaseURL: false)?.queryItems)
+        XCTAssertEqual(searchURL.path, "/api/alerts/search")
+        XCTAssertTrue(searchItems.contains(URLQueryItem(name: "limit", value: "50")))
+        XCTAssertTrue(searchItems.contains(URLQueryItem(name: "offset", value: "100")))
+        XCTAssertTrue(searchItems.contains(URLQueryItem(name: "keyword", value: "호우")))
+    }
+
     func testRemoteAlertRepositorySendsPagingParametersForRecentAndRegionLists() async throws {
         let pagedServerJSON = """
         {
