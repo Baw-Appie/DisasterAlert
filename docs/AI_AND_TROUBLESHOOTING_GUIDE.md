@@ -29,6 +29,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | `2026-11-25` | 프로젝트 초기 규칙 설계 | 코딩 에이전트 | 과제 공지·필수 진행항목과 팀 undefined의 기술 스택(SwiftUI, SwiftLint, Node.js, 재난안전데이터 공유 플랫폼)·필터 정책을 결합해 초기 문서 체계 구축 | 초기 협업 표준 및 ADR 정립 시간 단축 |
 | `2026-11-26` | 기본 SwiftUI 클라이언트 UI 및 법정동 계층 구축 | 코딩 에이전트 + iOS Simulator 검증 | `AGENTS.md`·`CODE_CONVENTION.md` 기준으로 안전 알림 기록·상세·설정(시·도→시·군·구→읍·면·동, 포함 우선 키워드 필터, 긴급알림 예외) 구현 및 시뮬레이터 단위 테스트 실행 | 표준 도메인 분리 구조 및 16개 시·도 법정동 데이터 정합성 확보 |
+| `2026-12-02` | 재난안전데이터(`DSSP-IF-00247`) Node.js API 및 iOS 클라이언트 실데이터 연동 | 코딩 에이전트 + 실시간 API 검증 + iOS Simulator 검증 | 실제 `safetydata.go.kr`(`dataSn=228`) 응답을 대조해 오름차순 페이징·발송기관 후위 표기·일반구 상위 시 매핑 규칙을 도출하고 Fastify 조회/검색 API 및 SwiftUI 피드·주변·통합검색 탭을 연동 | 공공 API 실데이터 정합성 확보 및 서버·iOS 통합 테스트 자동화 |
 
 ---
 
@@ -77,3 +78,23 @@
 
 4. **검증 결과 및 배운 점**
    - 재발 방지를 위해 `AlertFilterServiceTests`에 `testBundledRegionCatalogLoadsAllProvincesIncludingSejong()` 단위 테스트를 추가하여 번들 JSON 내 `세종특별자치시` 포함 여부를 자동 검증함.
+
+### [사례 #2] 재난안전데이터(`DSSP-IF-00247`) 오름차순 페이징·발송기관 후위 표기·일반구 상위 시 매핑 보정 (2026-12-02)
+
+1. **상황 및 마주친 문제**
+   - `safetydata.go.kr` 행정안전부 긴급재난문자(`dataSn=228`, `DSSP-IF-00247`) API를 Node.js 서버 및 iOS 클라이언트에 연동하던 중 3가지 실제 데이터 특성 이슈를 발견함.
+   - 첫째, `crtDt` 없이 `pageNo=1`을 호출하면 최신 알림이 아니라 **2023년 초기 알림부터 오름차순**으로 반환됨.
+   - 둘째, 본문(`MSG_CN`)에 `[실제] 북한 항공기 추정 비행체 ... [경상북도]`처럼 선두 상태 태그(`[실제]`)와 말미 발송기관(`[경상북도]`)이 동시에 존재함.
+   - 셋째, 법정동 카탈로그(`Regions.json`)에는 `수원시 영통구`처럼 일반구 단위로만 등록된 지자체가 공공 API 수신지역(`RCPTN_RGN_NM`)에서는 `"경기도 수원시"` 전체 단위로 내려오는 케이스가 존재함.
+
+2. **AI의 초기 제안과 틀렸던 지점**
+   - 일반적인 REST API 관례만 가정해 `pageNo=1` 조회만으로 최신 재난문자가 내려올 것이라 가정하거나, 정규식 `^\[([^\]]+)\]`로 문자열 맨 앞 대괄호만 추출하면 2023년 데이터가 노출되고 발송기관이 `"실제"`로 오분류될 위험이 있었음.
+   - 또한 `targetDistrict == subscribedDistrict` 완전 일치만 검사하면 `"경기도 수원시"` 전체 알림이 `"경기도 수원시 영통구"` 구독자에게 누락됨.
+
+3. **원인 분석 및 해결 과정**
+   - 실제 `DSSP-IF-00247` 엔드포인트의 다건 샘플 응답을 직접 호출·분석하여 KST 기준 당월·전월 `crtDt=YYYYMM` 조회 및 `totalCount > rows.length` 시 마지막 페이지 추가 조회 로직을 `SafetyDataClient`에 반영함.
+   - `SafetyDataParserService`에서 말미 `[기관명]`을 우선 추출하고 비기관 태그(`실제`, `훈련`, `대피명령` 등)를 제외하도록 구현함.
+   - 서버 `RegionCatalogService`와 iOS `AlertFilterService` 양쪽에 일반구 상위 시(`수원시` ↔ `수원시 영통구`) 계층 매칭 및 전국 발령(`targetRegions` 빈 배열) 매칭을 추가함.
+
+4. **검증 결과 및 배운 점**
+   - 서버 `safety-data-parser.service.test.js`·`alerts.routes.test.js` 및 iOS `SafetyDataAPIDecodingTests`에 해당 경계 케이스 단위 테스트를 추가하여 재발을 방지함.

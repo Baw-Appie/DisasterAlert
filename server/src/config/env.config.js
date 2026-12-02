@@ -6,6 +6,9 @@ const DEFAULT_PORT = 3000;
 const DEFAULT_DATABASE_URL =
   'postgresql://postgres:postgres@localhost:5432/disaster_alert?schema=public';
 const DEFAULT_APNS_ENVIRONMENT = 'production';
+const DEFAULT_SAFETYDATA_BASE_URL = 'https://www.safetydata.go.kr/V2/api/DSSP-IF-00247';
+const DEFAULT_SAFETYDATA_SYNC_INTERVAL_MS = 180_000;
+const DEFAULT_SAFETYDATA_TIMEOUT_MS = 20_000;
 const MAX_BODY_BYTES = 8 * 1024;
 
 export class ConfigValidationError extends Error {
@@ -140,6 +143,48 @@ function parseApnsCredentials(rawEnv, requireApns) {
   };
 }
 
+function parseSafetyDataBaseUrl(rawBaseUrl) {
+  const urlText = readOptionalNonEmpty(rawBaseUrl);
+  if (urlText === null) {
+    return DEFAULT_SAFETYDATA_BASE_URL;
+  }
+
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(urlText);
+  } catch {
+    throw new ConfigValidationError('SAFETYDATA_BASE_URL must be a valid HTTP/HTTPS URL');
+  }
+
+  if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
+    throw new ConfigValidationError('SAFETYDATA_BASE_URL must use http:// or https://');
+  }
+
+  return urlText;
+}
+
+function parseNonNegativeInteger(
+  rawValue,
+  defaultValue,
+  envName,
+  { min = 0, max = 3_600_000 } = {},
+) {
+  const valueText = readOptionalNonEmpty(rawValue);
+  if (valueText === null) {
+    return defaultValue;
+  }
+  if (!/^[0-9]+$/.test(valueText)) {
+    throw new ConfigValidationError(`Invalid ${envName} value: "${rawValue}"`);
+  }
+  const parsedNumber = Number.parseInt(valueText, 10);
+  if (!Number.isInteger(parsedNumber) || parsedNumber < min || parsedNumber > max) {
+    throw new ConfigValidationError(
+      `${envName} must be between ${min} and ${max}, got: "${rawValue}"`,
+    );
+  }
+  return parsedNumber;
+}
+
 export function loadServerConfig(rawEnv = process.env, options = {}) {
   const { requireApns = false } = options;
 
@@ -150,6 +195,22 @@ export function loadServerConfig(rawEnv = process.env, options = {}) {
   const apnsEnvironment = parseApnsEnvironment(rawEnv.APNS_ENVIRONMENT);
   const testPushApiKey = parseTestPushApiKey(rawEnv.TEST_PUSH_API_KEY);
   const apns = parseApnsCredentials(rawEnv, requireApns);
+  const safetyDataApiKey =
+    readOptionalNonEmpty(rawEnv.SAFETYDATA_API_KEY) ??
+    readOptionalNonEmpty(rawEnv.SAFETY_DATA_API_KEY);
+  const safetyDataBaseUrl = parseSafetyDataBaseUrl(rawEnv.SAFETYDATA_BASE_URL);
+  const safetyDataSyncIntervalMs = parseNonNegativeInteger(
+    rawEnv.SAFETYDATA_SYNC_INTERVAL_MS,
+    DEFAULT_SAFETYDATA_SYNC_INTERVAL_MS,
+    'SAFETYDATA_SYNC_INTERVAL_MS',
+    { min: 0, max: 86_400_000 },
+  );
+  const safetyDataTimeoutMs = parseNonNegativeInteger(
+    rawEnv.SAFETYDATA_TIMEOUT_MS,
+    DEFAULT_SAFETYDATA_TIMEOUT_MS,
+    'SAFETYDATA_TIMEOUT_MS',
+    { min: 500, max: 60_000 },
+  );
 
   return Object.freeze({
     host,
@@ -159,6 +220,10 @@ export function loadServerConfig(rawEnv = process.env, options = {}) {
     apnsEnvironment,
     testPushApiKey,
     apns,
+    safetyDataApiKey,
+    safetyDataBaseUrl,
+    safetyDataSyncIntervalMs,
+    safetyDataTimeoutMs,
     bodyLimitBytes: MAX_BODY_BYTES,
   });
 }

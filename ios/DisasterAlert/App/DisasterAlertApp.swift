@@ -5,8 +5,17 @@ struct DisasterAlertApp: App {
     @State private var settingsStore = SettingsStore(
         repository: UserDefaultsSettingsRepository()
     )
-    private let alertRepository = SampleAlertRepository()
+    private let alertRepository: AlertRepositoryProtocol
     private let regionCatalogRepository = RegionCatalogRepository()
+
+    init() {
+        let useSampleMode = ProcessInfo.processInfo.environment["USE_SAMPLE_ALERTS"] == "1"
+        if useSampleMode {
+            self.alertRepository = SampleAlertRepository()
+        } else {
+            self.alertRepository = RemoteAlertRepository()
+        }
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -20,18 +29,19 @@ struct DisasterAlertApp: App {
         if let debugRoute = DebugLaunchRoute.current {
             DebugLaunchRouteView(
                 route: debugRoute,
+                alertRepository: alertRepository,
                 regionCatalogProvider: regionCatalogRepository
             )
         } else {
-            defaultFeedView
+            defaultRootView
         }
         #else
-        defaultFeedView
+        defaultRootView
         #endif
     }
 
-    private var defaultFeedView: some View {
-        AlertFeedView(
+    private var defaultRootView: some View {
+        MainTabView(
             settingsStore: settingsStore,
             alertRepository: alertRepository,
             regionCatalogProvider: regionCatalogRepository

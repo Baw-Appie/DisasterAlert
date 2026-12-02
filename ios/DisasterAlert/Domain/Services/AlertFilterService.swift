@@ -48,6 +48,9 @@ public struct AlertFilterService: Sendable {
         guard !subscribedRegions.isEmpty else {
             return true
         }
+        guard !targetRegions.isEmpty else {
+            return true
+        }
 
         return targetRegions.contains { target in
             subscribedRegions.contains { subscribed in
@@ -69,8 +72,10 @@ public struct AlertFilterService: Sendable {
             return true
         }
 
-        guard targetDistrict == subscribedDistrict else {
-            return false
+        if targetDistrict != subscribedDistrict {
+            let targetCoversCity = subscribedDistrict.hasPrefix("\(targetDistrict) ")
+            let subscribedCoversCity = targetDistrict.hasPrefix("\(subscribedDistrict) ")
+            return targetCoversCity || subscribedCoversCity
         }
 
         guard let targetNeighborhood = target.neighborhoodName,
@@ -119,6 +124,8 @@ public struct AlertFilterService: Sendable {
     }
 
     private func searchableContent(for alert: DisasterAlert) -> String {
-        "\(alert.category.displayName) \(alert.severity.displayName) \(alert.message)"
+        let rawLabel = alert.rawCategoryName ?? ""
+        return "\(alert.category.displayName) \(rawLabel) \(alert.severity.displayName) " +
+            "\(alert.senderName) \(alert.message)"
     }
 }

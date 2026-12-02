@@ -6,6 +6,8 @@ enum DebugLaunchRoute: String {
     case settings
     case regionPicker
     case keywordFilter
+    case search
+    case nearby
 
     static var current: DebugLaunchRoute? {
         if let envValue = ProcessInfo.processInfo.environment["UI_TEST_ROUTE"],
@@ -25,6 +27,7 @@ enum DebugLaunchRoute: String {
 
 struct DebugLaunchRouteView: View {
     let route: DebugLaunchRoute
+    let alertRepository: AlertRepositoryProtocol
     let regionCatalogProvider: RegionCatalogProviding
 
     var body: some View {
@@ -62,6 +65,18 @@ struct DebugLaunchRouteView: View {
             NavigationStack {
                 KeywordFilterSettingsView(settingsStore: makeSampleSettingsStore())
             }
+
+        case .search:
+            AlertSearchView(
+                alertRepository: alertRepository,
+                regionCatalogProvider: regionCatalogProvider
+            )
+
+        case .nearby:
+            NearbyAlertsView(
+                alertRepository: alertRepository,
+                onSwitchToSettingsTab: {}
+            )
         }
     }
 

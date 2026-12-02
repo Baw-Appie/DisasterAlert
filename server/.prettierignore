@@ -1,6 +1,8 @@
 node_modules/
 coverage/
 dist/
+data/
 src/generated/
+src/resources/regions.json
 prisma/migrations/
 pnpm-lock.yaml

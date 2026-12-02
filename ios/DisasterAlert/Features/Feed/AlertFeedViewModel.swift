@@ -20,12 +20,15 @@ final class AlertFeedViewModel {
         self.filterService = filterService
     }
 
-    func loadAlerts() async {
+    func loadAlerts(forceRefresh: Bool = false) async {
         isLoading = true
         errorMessage = nil
 
         do {
-            let fetchedAlerts = try await alertRepository.fetchRecentAlerts()
+            let fetchedAlerts = try await alertRepository.fetchRecentAlerts(
+                limit: 250,
+                refresh: forceRefresh
+            )
             allAlerts = fetchedAlerts
         } catch {
             errorMessage = error.localizedDescription

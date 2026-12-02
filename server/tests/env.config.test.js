@@ -15,6 +15,10 @@ describe('loadServerConfig', () => {
       DATABASE_URL: 'postgresql://postgres:secret@db.internal:5432/disaster_alert?schema=public',
       TRUST_PROXY: 'true',
       TEST_PUSH_API_KEY: 'REPLACE_WITH_AT_LEAST_32_RANDOM_CHARACTERS',
+      SAFETYDATA_API_KEY: 'SAMPLE_SAFETY_KEY',
+      SAFETYDATA_BASE_URL: 'https://www.safetydata.go.kr/V2/api/DSSP-IF-00247',
+      SAFETYDATA_SYNC_INTERVAL_MS: '120000',
+      SAFETYDATA_TIMEOUT_MS: '8000',
     });
 
     assert.deepEqual(config, {
@@ -30,6 +34,10 @@ describe('loadServerConfig', () => {
         topic: 'com.example.app',
         privateKeyPath: '/run/secrets/AuthKey_YOUR_KEY_ID.p8',
       },
+      safetyDataApiKey: 'SAMPLE_SAFETY_KEY',
+      safetyDataBaseUrl: 'https://www.safetydata.go.kr/V2/api/DSSP-IF-00247',
+      safetyDataSyncIntervalMs: 120000,
+      safetyDataTimeoutMs: 8000,
       bodyLimitBytes: 8192,
     });
   });
@@ -46,6 +54,10 @@ describe('loadServerConfig', () => {
     assert.equal(config.apnsEnvironment, 'production');
     assert.equal(config.testPushApiKey, null);
     assert.equal(config.apns, null);
+    assert.equal(config.safetyDataApiKey, null);
+    assert.equal(config.safetyDataBaseUrl, 'https://www.safetydata.go.kr/V2/api/DSSP-IF-00247');
+    assert.equal(config.safetyDataSyncIntervalMs, 180000);
+    assert.equal(config.safetyDataTimeoutMs, 20000);
     assert.equal(config.bodyLimitBytes, 8192);
   });
 

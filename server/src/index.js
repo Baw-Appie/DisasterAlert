@@ -9,6 +9,7 @@ export async function startServer(rawEnv = process.env) {
   const config = loadServerConfig(rawEnv);
   const app = await buildApp({
     config,
+    enableDiskAlertCache: true,
     logger: true,
   });
 
@@ -16,6 +17,22 @@ export async function startServer(rawEnv = process.env) {
     app.log.warn(
       'APNs credentials (APNS_TEAM_ID, APNS_KEY_ID, APNS_TOPIC, APNS_PRIVATE_KEY_PATH) are not configured; APNs delivery is inactive.',
     );
+  }
+
+  if (!config.safetyDataApiKey) {
+    app.log.warn(
+      'SAFETYDATA_API_KEY is not configured; /api/alerts endpoints will return 503 unless cached alerts exist.',
+    );
+  } else {
+    app.alertsService
+      .syncRecentAlerts({ force: false })
+      .then(({ totalCached }) => {
+        app.log.info({ totalCached }, 'Initial SafetyData alerts synchronized');
+      })
+      .catch((syncError) => {
+        app.log.warn({ err: syncError }, 'Initial SafetyData synchronization failed');
+      });
+    app.alertsService.startPeriodicSync(config.safetyDataSyncIntervalMs);
   }
 
   let shuttingDown = false;
