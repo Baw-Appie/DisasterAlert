@@ -7,10 +7,8 @@ public struct RemoteAlertRepository: AlertRepositoryProtocol {
         self.apiClient = apiClient
     }
 
-    public func fetchRecentAlerts(limit: Int = 250, refresh: Bool = false) async throws -> [DisasterAlert] {
-        var queryItems = [
-            URLQueryItem(name: "limit", value: String(min(max(limit, 1), 500)))
-        ]
+    public func fetchRecentAlerts(limit: Int, offset: Int, refresh: Bool) async throws -> AlertPage {
+        var queryItems = Self.pagingQueryItems(limit: limit, offset: offset)
         if refresh {
             queryItems.append(URLQueryItem(name: "refresh", value: "true"))
         }
@@ -19,13 +17,11 @@ public struct RemoteAlertRepository: AlertRepositoryProtocol {
             path: "/api/alerts",
             queryItems: queryItems
         )
-        return responseDTO.toDomainAlerts()
+        return responseDTO.toDomainPage()
     }
 
-    public func searchAlerts(using query: AlertSearchQuery, limit: Int = 200) async throws -> [DisasterAlert] {
-        var queryItems = [
-            URLQueryItem(name: "limit", value: String(min(max(limit, 1), 500)))
-        ]
+    public func searchAlerts(using query: AlertSearchQuery, limit: Int, offset: Int) async throws -> AlertPage {
+        var queryItems = Self.pagingQueryItems(limit: limit, offset: offset)
 
         if query.isDateRangeEnabled {
             let normalizedStart = min(query.startDate, query.endDate)
@@ -58,19 +54,24 @@ public struct RemoteAlertRepository: AlertRepositoryProtocol {
             path: "/api/alerts/search",
             queryItems: queryItems
         )
-        return responseDTO.toDomainAlerts()
+        return responseDTO.toDomainPage()
     }
 
-    public func fetchAlertsByRegion(regionQuery: String, limit: Int = 150) async throws -> [DisasterAlert] {
-        let queryItems = [
-            URLQueryItem(name: "region", value: regionQuery),
-            URLQueryItem(name: "limit", value: String(min(max(limit, 1), 500)))
-        ]
+    public func fetchAlertsByRegion(regionQuery: String, limit: Int, offset: Int) async throws -> AlertPage {
+        var queryItems = [URLQueryItem(name: "region", value: regionQuery)]
+        queryItems.append(contentsOf: Self.pagingQueryItems(limit: limit, offset: offset))
 
         let responseDTO: AlertListResponseDTO = try await apiClient.getJSON(
             path: "/api/alerts",
             queryItems: queryItems
         )
-        return responseDTO.toDomainAlerts()
+        return responseDTO.toDomainPage()
+    }
+
+    private static func pagingQueryItems(limit: Int, offset: Int) -> [URLQueryItem] {
+        [
+            URLQueryItem(name: "limit", value: String(AlertPageSize.clampedLimit(limit))),
+            URLQueryItem(name: "offset", value: String(max(offset, 0)))
+        ]
     }
 }

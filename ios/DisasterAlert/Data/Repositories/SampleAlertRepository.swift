@@ -30,34 +30,46 @@ public enum AlertRepositoryError: LocalizedError, Equatable {
 }
 
 public protocol AlertRepositoryProtocol: Sendable {
-    func fetchRecentAlerts(limit: Int, refresh: Bool) async throws -> [DisasterAlert]
-    func searchAlerts(using query: AlertSearchQuery, limit: Int) async throws -> [DisasterAlert]
-    func fetchAlertsByRegion(regionQuery: String, limit: Int) async throws -> [DisasterAlert]
+    func fetchRecentAlerts(limit: Int, offset: Int, refresh: Bool) async throws -> AlertPage
+    func searchAlerts(using query: AlertSearchQuery, limit: Int, offset: Int) async throws -> AlertPage
+    func fetchAlertsByRegion(regionQuery: String, limit: Int, offset: Int) async throws -> AlertPage
 }
 
 public extension AlertRepositoryProtocol {
-    func fetchRecentAlerts() async throws -> [DisasterAlert] {
-        try await fetchRecentAlerts(limit: 250, refresh: false)
+    func fetchRecentAlerts() async throws -> AlertPage {
+        try await fetchRecentAlerts(limit: AlertPageSize.feed, offset: 0, refresh: false)
     }
 }
 
 public struct SampleAlertRepository: AlertRepositoryProtocol {
     public init() {}
 
-    public func fetchRecentAlerts(limit: Int = 250, refresh: Bool = false) async throws -> [DisasterAlert] {
-        Array(Self.sampleAlerts.prefix(limit))
+    public func fetchRecentAlerts(limit: Int, offset: Int, refresh: Bool) async throws -> AlertPage {
+        Self.makePage(from: Self.sampleAlerts, limit: limit, offset: offset)
     }
 
-    public func searchAlerts(using query: AlertSearchQuery, limit: Int = 200) async throws -> [DisasterAlert] {
+    public func searchAlerts(using query: AlertSearchQuery, limit: Int, offset: Int) async throws -> AlertPage {
         let filtered = Self.sampleAlerts.filter { alert in
             matchesSampleQuery(alert: alert, query: query)
         }
-        return Array(filtered.prefix(limit))
+        return Self.makePage(from: filtered, limit: limit, offset: offset)
     }
 
-    public func fetchAlertsByRegion(regionQuery: String, limit: Int = 100) async throws -> [DisasterAlert] {
+    public func fetchAlertsByRegion(regionQuery: String, limit: Int, offset: Int) async throws -> AlertPage {
         let query = AlertSearchQuery(selectedProvinceName: regionQuery)
-        return try await searchAlerts(using: query, limit: limit)
+        return try await searchAlerts(using: query, limit: limit, offset: offset)
+    }
+
+    private static func makePage(from alerts: [DisasterAlert], limit: Int, offset: Int) -> AlertPage {
+        let clampedLimit = AlertPageSize.clampedLimit(limit)
+        let clampedOffset = max(offset, 0)
+        let pagedAlerts = Array(alerts.dropFirst(clampedOffset).prefix(clampedLimit))
+        return AlertPage(
+            alerts: pagedAlerts,
+            totalCount: alerts.count,
+            offset: clampedOffset,
+            limit: clampedLimit
+        )
     }
 
     private func matchesSampleQuery(alert: DisasterAlert, query: AlertSearchQuery) -> Bool {

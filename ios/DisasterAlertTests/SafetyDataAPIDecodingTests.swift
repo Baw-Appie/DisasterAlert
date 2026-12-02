@@ -101,7 +101,7 @@ final class SafetyDataAPIDecodingTests: XCTestCase {
             keyword: "산불"
         )
 
-        let alerts = try await repository.searchAlerts(using: query, limit: 50)
+        let alerts = try await repository.searchAlerts(using: query, limit: 50, offset: 0).alerts
         XCTAssertEqual(alerts.count, 2)
         XCTAssertEqual(alerts[0].id, "270404")
         XCTAssertEqual(alerts[0].category, .forestFire)
@@ -114,6 +114,79 @@ final class SafetyDataAPIDecodingTests: XCTestCase {
         XCTAssertTrue(urlString.contains("/api/alerts/search"))
         XCTAssertTrue(urlString.contains("category=forestFire"))
         XCTAssertTrue(urlString.contains("severity=urgent"))
+    }
+
+    func testRemoteAlertRepositorySendsPagingParametersForSearch() async throws {
+        let pagedServerJSON = """
+        {
+          "alerts": [],
+          "totalCount": 320,
+          "limit": 50,
+          "offset": 100,
+          "syncedAt": null
+        }
+        """
+        let recorder = RequestRecorder()
+        let stubSession = StubHTTPClient(statusCode: 200, responseJSON: pagedServerJSON, recorder: recorder)
+        let baseURL = try XCTUnwrap(URL(string: "http://127.0.0.1:3000"))
+        let repository = RemoteAlertRepository(
+            apiClient: APIClient(session: stubSession, baseURLProvider: { baseURL })
+        )
+
+        let page = try await repository.searchAlerts(
+            using: AlertSearchQuery(keyword: "호우"),
+            limit: 50,
+            offset: 100
+        )
+        XCTAssertEqual(page.totalCount, 320)
+        XCTAssertEqual(page.offset, 100)
+        XCTAssertEqual(page.limit, 50)
+
+        let recordedSearchURL = await recorder.lastURL
+        let searchURL = try XCTUnwrap(recordedSearchURL)
+        let searchItems = try XCTUnwrap(URLComponents(url: searchURL, resolvingAgainstBaseURL: false)?.queryItems)
+        XCTAssertEqual(searchURL.path, "/api/alerts/search")
+        XCTAssertTrue(searchItems.contains(URLQueryItem(name: "limit", value: "50")))
+        XCTAssertTrue(searchItems.contains(URLQueryItem(name: "offset", value: "100")))
+        XCTAssertTrue(searchItems.contains(URLQueryItem(name: "keyword", value: "호우")))
+    }
+
+    func testRemoteAlertRepositorySendsPagingParametersForRecentAndRegionLists() async throws {
+        let pagedServerJSON = """
+        {
+          "alerts": [],
+          "totalCount": 1234,
+          "limit": 100,
+          "offset": 200,
+          "syncedAt": null
+        }
+        """
+        let recorder = RequestRecorder()
+        let stubSession = StubHTTPClient(statusCode: 200, responseJSON: pagedServerJSON, recorder: recorder)
+        let baseURL = try XCTUnwrap(URL(string: "http://127.0.0.1:3000"))
+        let repository = RemoteAlertRepository(
+            apiClient: APIClient(session: stubSession, baseURLProvider: { baseURL })
+        )
+
+        let recentPage = try await repository.fetchRecentAlerts(limit: 100, offset: 200, refresh: false)
+        XCTAssertEqual(recentPage.totalCount, 1234)
+        XCTAssertEqual(recentPage.offset, 200)
+        XCTAssertFalse(recentPage.hasMore)
+        let recordedRecentURL = await recorder.lastURL
+        let recentURL = try XCTUnwrap(recordedRecentURL)
+        let recentItems = try XCTUnwrap(URLComponents(url: recentURL, resolvingAgainstBaseURL: false)?.queryItems)
+        XCTAssertEqual(recentURL.path, "/api/alerts")
+        XCTAssertTrue(recentItems.contains(URLQueryItem(name: "limit", value: "100")))
+        XCTAssertTrue(recentItems.contains(URLQueryItem(name: "offset", value: "200")))
+        XCTAssertFalse(recentItems.contains { $0.name == "refresh" })
+
+        _ = try await repository.fetchAlertsByRegion(regionQuery: "서울특별시 강남구", limit: 9_999, offset: -5)
+        let recordedRegionURL = await recorder.lastURL
+        let regionURL = try XCTUnwrap(recordedRegionURL)
+        let regionItems = try XCTUnwrap(URLComponents(url: regionURL, resolvingAgainstBaseURL: false)?.queryItems)
+        XCTAssertTrue(regionItems.contains(URLQueryItem(name: "region", value: "서울특별시 강남구")))
+        XCTAssertTrue(regionItems.contains(URLQueryItem(name: "limit", value: "500")))
+        XCTAssertTrue(regionItems.contains(URLQueryItem(name: "offset", value: "0")))
     }
 
     func testRemoteAlertRepositoryMaps503And502ToFriendlyErrors() async {

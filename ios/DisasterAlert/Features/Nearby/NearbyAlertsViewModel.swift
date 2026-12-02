@@ -4,15 +4,34 @@ import Observation
 @Observable
 @MainActor
 final class NearbyAlertsViewModel {
-    private(set) var nearbyAlerts: [DisasterAlert] = []
-    private(set) var isLoadingAlerts = false
-    private(set) var errorMessage: String?
-    private var lastLoadedRegionQuery: String?
+    let pagination: AlertPaginationController
+    @ObservationIgnored private var lastLoadedRegionQuery: String?
 
     private let alertRepository: AlertRepositoryProtocol
 
-    init(alertRepository: AlertRepositoryProtocol) {
+    init(alertRepository: AlertRepositoryProtocol, pageSize: Int = AlertPageSize.nearby) {
         self.alertRepository = alertRepository
+        self.pagination = AlertPaginationController(pageSize: pageSize)
+    }
+
+    var nearbyAlerts: [DisasterAlert] {
+        pagination.alerts
+    }
+
+    var isLoadingAlerts: Bool {
+        pagination.isLoadingFirstPage
+    }
+
+    var errorMessage: String? {
+        pagination.firstPageErrorMessage
+    }
+
+    /// 아직 목록을 한 번도 받지 못했거나, 빈 목록 상태에서 첫 페이지를 다시 불러오는 중인지 여부.
+    var isAwaitingFirstPage: Bool {
+        if isLoadingAlerts && nearbyAlerts.isEmpty {
+            return true
+        }
+        return !pagination.hasLoadedFirstPage && errorMessage == nil
     }
 
     func loadAlerts(for location: CurrentLocation, force: Bool = false) async {
@@ -21,19 +40,21 @@ final class NearbyAlertsViewModel {
             return
         }
 
-        isLoadingAlerts = true
-        errorMessage = nil
-
-        do {
-            nearbyAlerts = try await alertRepository.fetchAlertsByRegion(
+        let repository = alertRepository
+        let isApplied = await pagination.loadFirstPage { offset, limit in
+            try await repository.fetchAlertsByRegion(
                 regionQuery: regionQuery,
-                limit: 150
+                limit: limit,
+                offset: offset
             )
-            lastLoadedRegionQuery = regionQuery
-        } catch {
-            errorMessage = error.localizedDescription
         }
+        // 더 새로운 위치 조회에 밀려 버려진 응답이면 캐시 키를 갱신하지 않는다.
+        if isApplied && pagination.firstPageErrorMessage == nil {
+            lastLoadedRegionQuery = regionQuery
+        }
+    }
 
-        isLoadingAlerts = false
+    func loadMoreAlerts() async {
+        await pagination.loadNextPage()
     }
 }

@@ -48,7 +48,7 @@ struct AlertSearchView: View {
                 AlertDetailView(alert: selectedAlert)
             }
             .task {
-                if !viewModel.hasSearched {
+                if viewModel.needsInitialSearch {
                     await viewModel.executeSearch()
                 }
             }
@@ -181,7 +181,9 @@ struct AlertSearchView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
             }
-        } else if viewModel.results.isEmpty && viewModel.hasSearched {
+        } else if !viewModel.pagination.hasLoadedFirstPage {
+            EmptyView()
+        } else if viewModel.results.isEmpty {
             Section {
                 VStack(spacing: 8) {
                     Image(systemName: "doc.text.magnifyingglass")
@@ -197,12 +199,56 @@ struct AlertSearchView: View {
                 .padding(.vertical, 20)
             }
         } else {
-            Section("검색 결과 (\(viewModel.results.count)건)") {
-                ForEach(viewModel.results) { alert in
-                    NavigationLink(value: alert) {
-                        AlertRowView(alert: alert, matchedKeywords: [])
+            resultsListSection
+        }
+    }
+
+    private var resultsListSection: some View {
+        Section {
+            ForEach(viewModel.results) { alert in
+                NavigationLink(value: alert) {
+                    AlertRowView(alert: alert, matchedKeywords: [])
+                }
+            }
+
+            AlertPaginationFooter(
+                loadedCount: viewModel.pagination.loadedCount,
+                totalCount: viewModel.pagination.totalCount,
+                hasMore: viewModel.pagination.hasMore,
+                isLoadingMore: viewModel.pagination.isLoadingMore,
+                errorMessage: viewModel.pagination.loadMoreErrorMessage,
+                completionText: "검색 결과를 모두 불러왔습니다",
+                onLoadMore: {
+                    Task {
+                        await viewModel.loadMoreResults()
                     }
                 }
+            )
+        } header: {
+            resultsHeader
+        }
+    }
+
+    /// 좁은 화면·큰 글자 크기에서는 제목과 건수 문구를 두 줄로 나눈다.
+    private var resultsHeader: some View {
+        let progressText = Text(
+            AlertPaginationText.progress(
+                loadedCount: viewModel.pagination.loadedCount,
+                totalCount: viewModel.pagination.totalCount
+            )
+        )
+        .accessibilityIdentifier("searchPaginationProgressText")
+
+        return ViewThatFits(in: .horizontal) {
+            HStack {
+                Text("검색 결과")
+                Spacer(minLength: 8)
+                progressText
+                    .lineLimit(1)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text("검색 결과")
+                progressText
             }
         }
     }
