@@ -99,6 +99,7 @@ struct AlertFeedView: View {
                     hasMore: pagination.hasMore,
                     isLoadingMore: pagination.isLoadingMore,
                     errorMessage: pagination.loadMoreErrorMessage,
+                    progressVerb: "확인",
                     onLoadMore: {
                         Task {
                             await viewModel.loadMoreAlerts()

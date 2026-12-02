@@ -26,6 +26,14 @@ final class NearbyAlertsViewModel {
         pagination.firstPageErrorMessage
     }
 
+    /// 아직 목록을 한 번도 받지 못했거나, 빈 목록 상태에서 첫 페이지를 다시 불러오는 중인지 여부.
+    var isAwaitingFirstPage: Bool {
+        if isLoadingAlerts && nearbyAlerts.isEmpty {
+            return true
+        }
+        return !pagination.hasLoadedFirstPage && errorMessage == nil
+    }
+
     func loadAlerts(for location: CurrentLocation, force: Bool = false) async {
         let regionQuery = location.serverRegionQuery
         if !force && lastLoadedRegionQuery == regionQuery && !nearbyAlerts.isEmpty {
@@ -33,14 +41,15 @@ final class NearbyAlertsViewModel {
         }
 
         let repository = alertRepository
-        await pagination.loadFirstPage { offset, limit in
+        let isApplied = await pagination.loadFirstPage { offset, limit in
             try await repository.fetchAlertsByRegion(
                 regionQuery: regionQuery,
                 limit: limit,
                 offset: offset
             )
         }
-        if pagination.firstPageErrorMessage == nil {
+        // 더 새로운 위치 조회에 밀려 버려진 응답이면 캐시 키를 갱신하지 않는다.
+        if isApplied && pagination.firstPageErrorMessage == nil {
             lastLoadedRegionQuery = regionQuery
         }
     }

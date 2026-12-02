@@ -17,6 +17,7 @@ struct AlertPaginationFooter: View {
     let hasMore: Bool
     let isLoadingMore: Bool
     let errorMessage: String?
+    var progressVerb = "표시"
     let onLoadMore: () -> Void
 
     var body: some View {
@@ -56,13 +57,25 @@ struct AlertPaginationFooter: View {
                 VStack(spacing: 2) {
                     Label("더 보기", systemImage: "chevron.down")
                         .font(.subheadline.weight(.semibold))
-                    Text(AlertPaginationText.progress(loadedCount: loadedCount, totalCount: totalCount))
+                    Text(
+                        AlertPaginationText.progress(
+                            loadedCount: loadedCount,
+                            totalCount: totalCount,
+                            verb: progressVerb
+                        )
+                    )
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity)
             }
             .accessibilityIdentifier("paginationLoadMoreButton")
+        } else if loadedCount < totalCount {
+            // 페이지를 넘기는 사이 새 재난문자가 등록되어 offset이 밀린 경우: 끝까지 확인했지만 최신 항목이 남아 있다.
+            Text("목록 확인 중 새로 등록된 재난문자 \((totalCount - loadedCount).formatted())건은 새로고침하면 볼 수 있습니다.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
         } else {
             Text("모든 재난문자를 불러왔습니다 (총 \(totalCount.formatted())건)")
                 .font(.caption)

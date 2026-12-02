@@ -79,6 +79,12 @@ final class AlertPaginationStateTests: XCTestCase {
         XCTAssertEqual(state.nextOffset, 4)
         XCTAssertEqual(state.totalCount, 6)
         XCTAssertTrue(state.hasMore)
+
+        state.append(makePage(ids: ["D", "E"], totalCount: 6, offset: 4))
+        XCTAssertFalse(state.hasMore)
+        // 끝까지 넘겼지만 중간에 유입된 1건(맨 앞)은 아직 불러오지 않았으므로 전체 건수와 차이가 남는다.
+        XCTAssertEqual(state.loadedCount, 5)
+        XCTAssertEqual(state.displayTotalCount, 6)
     }
 
     func testReplaceResetsPreviouslyLoadedAlerts() {
@@ -197,11 +203,65 @@ final class AlertPaginationControllerTests: XCTestCase {
             makePage(ids: ["NEW-1", "NEW-2"], totalCount: 5, offset: offset, limit: limit)
         }
         await gate.open()
-        await staleSearch.value
+        let isStaleResultApplied = await staleSearch.value
 
+        XCTAssertFalse(isStaleResultApplied)
         XCTAssertEqual(controller.alerts.map(\.id), ["NEW-1", "NEW-2"])
         XCTAssertEqual(controller.totalCount, 5)
         XCTAssertFalse(controller.isLoadingFirstPage)
+    }
+
+    func testCancelledFirstPageIsNotReportedAsError() async {
+        let controller = AlertPaginationController(pageSize: 2)
+        await controller.loadFirstPage { offset, limit in
+            makePage(ids: offset == 0 ? ["A", "B"] : ["C", "D"], totalCount: 4, offset: offset, limit: limit)
+        }
+        let gate = FetchGate()
+
+        // 당겨서 새로고침 도중 Task가 취소되어 URLSession 오류가 올라온 상황.
+        let cancelledRefresh = Task { @MainActor in
+            await controller.loadFirstPage { _, _ in
+                await gate.wait()
+                throw AlertRepositoryError.networkUnavailable
+            }
+        }
+        while !controller.isLoadingFirstPage {
+            await Task.yield()
+        }
+        cancelledRefresh.cancel()
+        await gate.open()
+        let isApplied = await cancelledRefresh.value
+
+        XCTAssertFalse(isApplied)
+        XCTAssertNil(controller.firstPageErrorMessage)
+        XCTAssertFalse(controller.isLoadingFirstPage)
+        XCTAssertEqual(controller.alerts.map(\.id), ["A", "B"])
+
+        // 기존 조건으로 다음 페이지를 이어서 불러올 수 있어야 한다.
+        await controller.loadNextPage()
+        XCTAssertEqual(controller.loadedCount, 4)
+    }
+
+    func testFailedNewQueryKeepsPreviousFetcherForLoadMore() async {
+        let controller = AlertPaginationController(pageSize: 2)
+        await controller.loadFirstPage { offset, limit in
+            makePage(
+                ids: offset == 0 ? ["A", "B"] : ["C"],
+                totalCount: 3,
+                offset: offset,
+                limit: limit
+            )
+        }
+
+        await controller.loadFirstPage { _, _ in
+            throw PageLoadFailure()
+        }
+        XCTAssertEqual(controller.firstPageErrorMessage, "추가 로드 실패")
+        XCTAssertEqual(controller.alerts.map(\.id), ["A", "B"])
+
+        // 실패한 새 조건이 아니라, 화면에 남아 있는 목록의 조건으로 이어서 불러온다.
+        await controller.loadNextPage()
+        XCTAssertEqual(controller.alerts.map(\.id), ["A", "B", "C"])
     }
 
     func testStaleNextPageIsNotAppendedAfterRefresh() async {
@@ -234,6 +294,10 @@ final class AlertPaginationControllerTests: XCTestCase {
         XCTAssertFalse(controller.isLoadingMore)
     }
 
+}
+
+@MainActor
+final class AlertListViewModelPaginationTests: XCTestCase {
     func testSearchLoadMoreUsesQuerySnapshotFromLastSearch() async {
         let viewModel = AlertSearchViewModel(
             alertRepository: SampleAlertRepository(),

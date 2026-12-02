@@ -123,7 +123,7 @@ struct NearbyAlertsView: View {
 
     @ViewBuilder
     private func nearbyListContent(for location: CurrentLocation) -> some View {
-        if viewModel.isLoadingAlerts && viewModel.nearbyAlerts.isEmpty {
+        if viewModel.isAwaitingFirstPage {
             ProgressView("\(location.displayName) 주변 알림을 불러오는 중입니다...")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let errorMessage = viewModel.errorMessage {
@@ -150,47 +150,67 @@ struct NearbyAlertsView: View {
                 .buttonStyle(.bordered)
             }
         } else {
-            List {
-                Section {
-                    HStack {
-                        Label(location.displayName, systemImage: "location.fill")
-                            .font(.subheadline.weight(.semibold))
-                        Spacer()
-                        Text(
-                            AlertPaginationText.progress(
-                                loadedCount: viewModel.pagination.loadedCount,
-                                totalCount: viewModel.pagination.totalCount
-                            )
-                        )
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("nearbyPaginationProgressText")
-                    }
-                }
+            nearbyAlertList(for: location)
+        }
+    }
 
-                Section("주변 재난문자") {
-                    ForEach(viewModel.nearbyAlerts) { alert in
-                        NavigationLink(value: alert) {
-                            AlertRowView(alert: alert, matchedKeywords: [])
-                        }
-                    }
-
-                    AlertPaginationFooter(
-                        loadedCount: viewModel.pagination.loadedCount,
-                        totalCount: viewModel.pagination.totalCount,
-                        hasMore: viewModel.pagination.hasMore,
-                        isLoadingMore: viewModel.pagination.isLoadingMore,
-                        errorMessage: viewModel.pagination.loadMoreErrorMessage,
-                        onLoadMore: {
-                            Task {
-                                await viewModel.loadMoreAlerts()
-                            }
-                        }
-                    )
-                }
+    private func nearbyAlertList(for location: CurrentLocation) -> some View {
+        List {
+            Section {
+                nearbyLocationHeader(for: location)
             }
-            .refreshable {
-                await viewModel.loadAlerts(for: location, force: true)
+
+            Section("주변 재난문자") {
+                ForEach(viewModel.nearbyAlerts) { alert in
+                    NavigationLink(value: alert) {
+                        AlertRowView(alert: alert, matchedKeywords: [])
+                    }
+                }
+
+                AlertPaginationFooter(
+                    loadedCount: viewModel.pagination.loadedCount,
+                    totalCount: viewModel.pagination.totalCount,
+                    hasMore: viewModel.pagination.hasMore,
+                    isLoadingMore: viewModel.pagination.isLoadingMore,
+                    errorMessage: viewModel.pagination.loadMoreErrorMessage,
+                    onLoadMore: {
+                        Task {
+                            await viewModel.loadMoreAlerts()
+                        }
+                    }
+                )
+            }
+        }
+        .refreshable {
+            await viewModel.loadAlerts(for: location, force: true)
+        }
+    }
+
+    /// 좁은 화면·큰 글자 크기에서는 위치명과 건수 문구를 두 줄로 나눠 서로 잘리지 않게 한다.
+    private func nearbyLocationHeader(for location: CurrentLocation) -> some View {
+        let locationLabel = Label(location.displayName, systemImage: "location.fill")
+            .font(.subheadline.weight(.semibold))
+        let progressText = Text(
+            AlertPaginationText.progress(
+                loadedCount: viewModel.pagination.loadedCount,
+                totalCount: viewModel.pagination.totalCount
+            )
+        )
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .accessibilityIdentifier("nearbyPaginationProgressText")
+
+        return ViewThatFits(in: .horizontal) {
+            HStack {
+                locationLabel
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                progressText
+                    .lineLimit(1)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                locationLabel
+                progressText
             }
         }
     }
