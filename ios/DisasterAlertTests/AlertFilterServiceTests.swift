@@ -135,23 +135,7 @@ final class AlertFilterServiceTests: XCTestCase {
     }
 
     func testHierarchicalRegionMatchingAcrossProvinceDistrictAndNeighborhood() {
-        let yeoksamSubscription = SubscribedRegion(
-            code: "1168010100",
-            provinceName: "서울특별시",
-            districtName: "강남구",
-            neighborhoodName: "역삼동"
-        )
-        let sejongSubscription = SubscribedRegion(
-            code: "3611025000",
-            provinceName: "세종특별자치시",
-            districtName: "세종시",
-            neighborhoodName: "조치원읍"
-        )
-
-        let rule = AlertFilterRule(
-            subscribedRegions: [yeoksamSubscription, sejongSubscription],
-            isEmergencyOverrideEnabled: false
-        )
+        let rule = makeHierarchicalRegionRule()
 
         let seoulWideAlert = makeAlert(
             id: "R-1",
@@ -200,6 +184,25 @@ final class AlertFilterServiceTests: XCTestCase {
         XCTAssertTrue(filterService.shouldDisplayAlert(gangnamWideAlert, using: rule))
         XCTAssertFalse(filterService.shouldDisplayAlert(daechiAlert, using: rule))
         XCTAssertTrue(filterService.shouldDisplayAlert(sejongAlert, using: rule))
+    }
+
+    private func makeHierarchicalRegionRule() -> AlertFilterRule {
+        let yeoksamSubscription = SubscribedRegion(
+            code: "1168010100",
+            provinceName: "서울특별시",
+            districtName: "강남구",
+            neighborhoodName: "역삼동"
+        )
+        let sejongSubscription = SubscribedRegion(
+            code: "3611025000",
+            provinceName: "세종특별자치시",
+            districtName: "세종시",
+            neighborhoodName: "조치원읍"
+        )
+        return AlertFilterRule(
+            subscribedRegions: [yeoksamSubscription, sejongSubscription],
+            isEmergencyOverrideEnabled: false
+        )
     }
 
     func testBundledRegionCatalogLoadsAllProvincesIncludingSejong() throws {

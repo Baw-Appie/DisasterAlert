@@ -37,7 +37,7 @@ public enum APIConfiguration {
         }
         guard let candidateURL = URL(string: trimmed),
               let scheme = candidateURL.scheme?.lowercased(),
-              (scheme == "http" || scheme == "https"),
+              scheme == "http" || scheme == "https",
               candidateURL.host != nil else {
             return false
         }
