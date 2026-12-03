@@ -1,0 +1,97 @@
+# docs/CODE_CONVENTION.md §4, docs/GIT_AND_PR_RULES.md "머지 전 필수 조건"을 자동으로 검사합니다.
+# - iOS: `swiftlint --strict` (경고도 실패 처리 → 머지 차단)
+# - 서버: `pnpm run lint` (ESLint + Prettier) 및 `pnpm test` (PostgreSQL 통합 테스트 포함)
+#
+# 두 job은 경로와 무관하게 항상 실행합니다. 경로 필터로 건너뛰면 브랜치 보호의
+# 필수 체크가 '대기' 상태로 남아 머지가 막히기 때문입니다. 두 job 모두 1~2분 안에 끝납니다.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios-swiftlint:
+    name: iOS SwiftLint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # macOS 러너 없이 Linux에서 공식 SwiftLint 이미지로 실행합니다.
+    # 버전을 올릴 때는 로컬 Xcode Build Phase의 SwiftLint 버전도 함께 맞춥니다.
+    container: ghcr.io/realm/swiftlint:0.59.1
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: SwiftLint 버전
+        run: swiftlint version
+
+      - name: SwiftLint (strict)
+        # ios/.swiftlint.yml 규칙 적용. 위반 사항은 PR 파일 diff에 주석으로 표시됩니다.
+        run: swiftlint lint --strict --reporter github-actions-logging
+
+  server:
+    name: Server lint & test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: disaster_alert
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d disaster_alert"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/disaster_alert?schema=public
+      # 설정되면 tests/device.repository.test.js의 실제 PostgreSQL 통합 테스트가 실행됩니다.
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/disaster_alert?schema=public
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # server/package.json의 packageManager에 적힌 pnpm 버전을 그대로 설치합니다.
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: server/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          # server/Dockerfile의 NODE_VERSION과 맞춥니다.
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: server/pnpm-lock.yaml
+
+      - name: Install dependencies
+        # postinstall에서 prisma generate가 실행됩니다.
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint (ESLint + Prettier)
+        run: pnpm run lint
+
+      - name: Apply database migrations
+        run: pnpm exec prisma migrate deploy
+
+      - name: Test
+        run: pnpm test
