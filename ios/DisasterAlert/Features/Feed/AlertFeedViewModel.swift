@@ -5,19 +5,27 @@ import Observation
 @MainActor
 final class AlertFeedViewModel {
     var isLocationPermissionDenied = false
+    private(set) var offlineStatus: OfflineFeedStatus?
+    private(set) var lastSyncedAt: Date?
 
     let pagination: AlertPaginationController
     private let alertRepository: AlertRepositoryProtocol
+    private let feedCache: any AlertFeedCacheProtocol
     private let filterService: AlertFilterService
+    private let nowProvider: @Sendable () -> Date
 
     init(
         alertRepository: AlertRepositoryProtocol,
+        feedCache: any AlertFeedCacheProtocol = InMemoryAlertFeedCache(),
         filterService: AlertFilterService = AlertFilterService(),
-        pageSize: Int = AlertPageSize.feed
+        pageSize: Int = AlertPageSize.feed,
+        nowProvider: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.alertRepository = alertRepository
+        self.feedCache = feedCache
         self.filterService = filterService
         self.pagination = AlertPaginationController(pageSize: pageSize)
+        self.nowProvider = nowProvider
     }
 
     var allAlerts: [DisasterAlert] {
@@ -32,19 +40,47 @@ final class AlertFeedViewModel {
         pagination.firstPageErrorMessage
     }
 
+    var isShowingOfflineCache: Bool {
+        offlineStatus != nil
+    }
+
+    /// 최초 진입 시 자동 로드가 필요한지 여부. 탭 전환·상세 화면 복귀 시 불필요한 재요청을 막는다.
+    var needsInitialLoad: Bool {
+        !pagination.hasLoadedFirstPage && !isLoading && errorMessage == nil
+    }
+
     func loadAlerts(forceRefresh: Bool = false) async {
         let repository = alertRepository
-        await pagination.loadFirstPage { offset, limit in
+        let isApplied = await pagination.loadFirstPage { offset, limit in
             try await repository.fetchRecentAlerts(
                 limit: limit,
                 offset: offset,
                 refresh: forceRefresh && offset == 0
             )
         }
+        guard isApplied else { return }
+
+        if let failureMessage = pagination.firstPageErrorMessage {
+            applyOfflineFallbackIfAvailable(failureMessage: failureMessage)
+            return
+        }
+
+        let resolvedSyncedAt = pagination.lastSyncedAt ?? nowProvider()
+        lastSyncedAt = resolvedSyncedAt
+        offlineStatus = nil
+        persistCurrentFeedSnapshot(syncedAt: resolvedSyncedAt)
     }
 
     func loadMoreAlerts() async {
+        guard !isShowingOfflineCache else { return }
+        let previousLoadedCount = pagination.loadedCount
         await pagination.loadNextPage()
+
+        if pagination.loadMoreErrorMessage == nil, pagination.loadedCount > previousLoadedCount {
+            let resolvedSyncedAt = pagination.lastSyncedAt ?? lastSyncedAt ?? nowProvider()
+            lastSyncedAt = resolvedSyncedAt
+            persistCurrentFeedSnapshot(syncedAt: resolvedSyncedAt)
+        }
     }
 
     func filteredAlerts(using rule: AlertFilterRule) -> [DisasterAlert] {
@@ -62,7 +98,7 @@ final class AlertFeedViewModel {
     }
 
     func viewState(for filteredList: [DisasterAlert], rule: AlertFilterRule) -> FeedViewState {
-        if isLoading && allAlerts.isEmpty {
+        if isLoading && allAlerts.isEmpty && !isShowingOfflineCache {
             return .loading
         }
         if let errorMessage {
@@ -83,5 +119,49 @@ final class AlertFeedViewModel {
             return pagination.hasMore ? .loaded : .empty(reason: .noMatchingAlerts)
         }
         return .loaded
+    }
+
+    private func applyOfflineFallbackIfAvailable(failureMessage: String) {
+        if pagination.hasLoadedFirstPage {
+            let preservedSyncedAt = lastSyncedAt
+                ?? pagination.lastSyncedAt
+                ?? feedCache.loadSnapshot()?.syncedAt
+                ?? nowProvider()
+            let retainedSnapshot = CachedFeedSnapshot(
+                alerts: pagination.alerts,
+                syncedAt: preservedSyncedAt,
+                totalCount: pagination.totalCount
+            )
+            pagination.restoreCachedSnapshot(retainedSnapshot)
+            lastSyncedAt = preservedSyncedAt
+            offlineStatus = OfflineFeedStatus(
+                syncedAt: preservedSyncedAt,
+                cachedAlertCount: retainedSnapshot.alerts.count,
+                failureReason: failureMessage
+            )
+            return
+        }
+
+        guard let cachedSnapshot = feedCache.loadSnapshot() else {
+            offlineStatus = nil
+            return
+        }
+
+        pagination.restoreCachedSnapshot(cachedSnapshot)
+        lastSyncedAt = cachedSnapshot.syncedAt
+        offlineStatus = OfflineFeedStatus(
+            syncedAt: cachedSnapshot.syncedAt,
+            cachedAlertCount: cachedSnapshot.alerts.count,
+            failureReason: failureMessage
+        )
+    }
+
+    private func persistCurrentFeedSnapshot(syncedAt: Date) {
+        let snapshot = CachedFeedSnapshot(
+            alerts: pagination.alerts,
+            syncedAt: syncedAt,
+            totalCount: pagination.totalCount
+        )
+        feedCache.saveSnapshot(snapshot)
     }
 }

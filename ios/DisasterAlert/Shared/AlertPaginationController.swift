@@ -17,6 +17,7 @@ final class AlertPaginationController {
     private(set) var firstPageErrorMessage: String?
     private(set) var loadMoreErrorMessage: String?
     private(set) var hasLoadedFirstPage = false
+    private(set) var lastSyncedAt: Date?
 
     let pageSize: Int
 
@@ -60,6 +61,7 @@ final class AlertPaginationController {
             state.replace(with: firstPage)
             activeFetcher = fetcher
             hasLoadedFirstPage = true
+            lastSyncedAt = firstPage.syncedAt
         } catch {
             guard generation == requestGeneration else { return false }
             isLoadingFirstPage = false
@@ -90,6 +92,9 @@ final class AlertPaginationController {
             let nextPage = try await fetcher(state.nextOffset, pageSize)
             guard generation == requestGeneration else { return }
             state.append(nextPage)
+            if let syncedAt = nextPage.syncedAt {
+                lastSyncedAt = syncedAt
+            }
         } catch {
             guard generation == requestGeneration else { return }
             if !Task.isCancelled {
@@ -98,5 +103,24 @@ final class AlertPaginationController {
         }
 
         isLoadingMore = false
+    }
+
+    /// 네트워크 실패 시 로컬에 저장된 스냅샷으로 목록 상태를 복원하고 추가 페이지 로드를 비활성화한다.
+    func restoreCachedSnapshot(_ snapshot: CachedFeedSnapshot) {
+        let cachedPage = AlertPage(
+            alerts: snapshot.alerts,
+            totalCount: snapshot.alerts.count,
+            offset: 0,
+            limit: max(snapshot.alerts.count, 1),
+            syncedAt: snapshot.syncedAt
+        )
+        state.replace(with: cachedPage)
+        activeFetcher = nil
+        hasLoadedFirstPage = true
+        lastSyncedAt = snapshot.syncedAt
+        isLoadingFirstPage = false
+        isLoadingMore = false
+        firstPageErrorMessage = nil
+        loadMoreErrorMessage = nil
     }
 }

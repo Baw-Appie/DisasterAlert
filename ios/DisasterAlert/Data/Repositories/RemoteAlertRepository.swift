@@ -2,9 +2,17 @@ import Foundation
 
 public struct RemoteAlertRepository: AlertRepositoryProtocol {
     private let apiClient: APIClient
+    private let feedCache: (any AlertFeedCacheProtocol)?
+    private let nowProvider: @Sendable () -> Date
 
-    public init(apiClient: APIClient = APIClient()) {
+    public init(
+        apiClient: APIClient = APIClient(),
+        feedCache: (any AlertFeedCacheProtocol)? = nil,
+        nowProvider: @escaping @Sendable () -> Date = { Date() }
+    ) {
         self.apiClient = apiClient
+        self.feedCache = feedCache
+        self.nowProvider = nowProvider
     }
 
     public func fetchRecentAlerts(limit: Int, offset: Int, refresh: Bool) async throws -> AlertPage {
@@ -17,7 +25,20 @@ public struct RemoteAlertRepository: AlertRepositoryProtocol {
             path: "/api/alerts",
             queryItems: queryItems
         )
-        return responseDTO.toDomainPage()
+        let fetchedAt = nowProvider()
+        let domainPage = responseDTO.toDomainPage(fallbackSyncedAt: fetchedAt)
+
+        if offset == 0 {
+            let resolvedSyncedAt = domainPage.syncedAt ?? fetchedAt
+            feedCache?.saveSnapshot(
+                CachedFeedSnapshot(
+                    alerts: domainPage.alerts,
+                    syncedAt: resolvedSyncedAt,
+                    totalCount: domainPage.totalCount
+                )
+            )
+        }
+        return domainPage
     }
 
     public func searchAlerts(using query: AlertSearchQuery, limit: Int, offset: Int) async throws -> AlertPage {
