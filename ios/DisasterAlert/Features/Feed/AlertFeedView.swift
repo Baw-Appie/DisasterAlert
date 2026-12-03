@@ -9,11 +9,15 @@ struct AlertFeedView: View {
     init(
         settingsStore: SettingsStore,
         alertRepository: AlertRepositoryProtocol,
-        regionCatalogProvider: RegionCatalogProviding
+        regionCatalogProvider: RegionCatalogProviding,
+        feedCache: any AlertFeedCacheProtocol = InMemoryAlertFeedCache()
     ) {
         self.settingsStore = settingsStore
         self._viewModel = State(
-            initialValue: AlertFeedViewModel(alertRepository: alertRepository)
+            initialValue: AlertFeedViewModel(
+                alertRepository: alertRepository,
+                feedCache: feedCache
+            )
         )
         self.regionCatalogProvider = regionCatalogProvider
     }
@@ -27,17 +31,7 @@ struct AlertFeedView: View {
                 if currentState == .loaded {
                     alertListContent(filteredList)
                 } else {
-                    FeedStateView(
-                        state: currentState,
-                        onRetry: {
-                            Task {
-                                await viewModel.loadAlerts()
-                            }
-                        },
-                        onOpenSettings: {
-                            isShowingSettings = true
-                        }
-                    )
+                    nonListStateContent(for: currentState)
                 }
             }
             .navigationTitle("안전 알림 기록")
@@ -61,10 +55,45 @@ struct AlertFeedView: View {
                 AlertDetailView(alert: selectedAlert)
             }
             .task {
-                if viewModel.allAlerts.isEmpty {
+                if viewModel.needsInitialLoad {
                     await viewModel.loadAlerts()
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func nonListStateContent(for currentState: FeedViewState) -> some View {
+        VStack(spacing: 0) {
+            if let offlineStatus = viewModel.offlineStatus {
+                OfflineFeedBannerView(
+                    status: offlineStatus,
+                    isRetrying: viewModel.isLoading,
+                    onRetry: retryLoadingAlerts
+                )
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color.orange.opacity(0.12))
+                )
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+            }
+
+            FeedStateView(
+                state: currentState,
+                onRetry: retryLoadingAlerts,
+                onOpenSettings: {
+                    isShowingSettings = true
+                }
+            )
+        }
+    }
+
+    private func retryLoadingAlerts() {
+        Task {
+            await viewModel.loadAlerts(forceRefresh: true)
         }
     }
 
@@ -72,6 +101,17 @@ struct AlertFeedView: View {
         let pagination = viewModel.pagination
 
         return List {
+            if let offlineStatus = viewModel.offlineStatus {
+                Section {
+                    OfflineFeedBannerView(
+                        status: offlineStatus,
+                        isRetrying: viewModel.isLoading,
+                        onRetry: retryLoadingAlerts
+                    )
+                    .listRowBackground(Color.orange.opacity(0.10))
+                }
+            }
+
             Section {
                 filterSummaryRow(count: alerts.count)
             }
@@ -100,7 +140,9 @@ struct AlertFeedView: View {
                     isLoadingMore: pagination.isLoadingMore,
                     errorMessage: pagination.loadMoreErrorMessage,
                     progressVerb: "불러옴",
-                    completionText: "최근 알림을 모두 불러왔습니다",
+                    completionText: viewModel.isShowingOfflineCache
+                        ? "저장된 최근 알림을 모두 표시했습니다"
+                        : "최근 알림을 모두 불러왔습니다",
                     onLoadMore: {
                         Task {
                             await viewModel.loadMoreAlerts()
@@ -144,15 +186,21 @@ struct AlertFeedView: View {
             .font(.caption)
             .foregroundStyle(.secondary)
 
-            // 위 "표시 N건"은 맞춤 필터 적용 후, 이 줄은 필터 적용 전 서버에서 불러온 건수다.
-            Text(
-                "불러온 최근 알림 \(viewModel.pagination.loadedCount.formatted()) / " +
-                "\(viewModel.pagination.totalCount.formatted())건 (필터 적용 전)"
-            )
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .accessibilityIdentifier("feedPaginationProgressText")
+            // 위 "표시 N건"은 맞춤 필터 적용 후, 이 줄은 필터 적용 전 서버(또는 로컬 캐시) 건수다.
+            Text(sourceProgressText)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("feedPaginationProgressText")
         }
         .padding(.vertical, 2)
+    }
+
+    private var sourceProgressText: String {
+        let loadedText = viewModel.pagination.loadedCount.formatted()
+        if viewModel.isShowingOfflineCache {
+            return "저장된 최근 알림 \(loadedText)건 (오프라인 캐시 · 필터 적용 전)"
+        }
+        let totalText = viewModel.pagination.totalCount.formatted()
+        return "불러온 최근 알림 \(loadedText) / \(totalText)건 (필터 적용 전)"
     }
 }

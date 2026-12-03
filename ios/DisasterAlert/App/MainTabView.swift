@@ -11,6 +11,7 @@ struct MainTabView: View {
     @Bindable var settingsStore: SettingsStore
     let alertRepository: AlertRepositoryProtocol
     let regionCatalogProvider: RegionCatalogProviding
+    var feedCache: any AlertFeedCacheProtocol = FileAlertFeedCache()
 
     @State private var selectedTab: AppTab = .feed
 
@@ -19,7 +20,8 @@ struct MainTabView: View {
             AlertFeedView(
                 settingsStore: settingsStore,
                 alertRepository: alertRepository,
-                regionCatalogProvider: regionCatalogProvider
+                regionCatalogProvider: regionCatalogProvider,
+                feedCache: feedCache
             )
             .tabItem {
                 Label("맞춤 알림", systemImage: "bell.badge")

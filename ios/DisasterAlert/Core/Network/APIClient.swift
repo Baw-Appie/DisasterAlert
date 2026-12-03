@@ -114,7 +114,7 @@ public struct APIClient: Sendable {
         return decoder
     }
 
-    private static func parseISO8601Date(_ rawText: String) -> Date? {
+    public static func parseISO8601Date(_ rawText: String) -> Date? {
         let fractionalFormatter = ISO8601DateFormatter()
         fractionalFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         if let parsed = fractionalFormatter.date(from: rawText) {

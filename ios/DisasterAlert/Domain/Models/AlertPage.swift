@@ -41,12 +41,20 @@ public struct AlertPage: Equatable, Sendable {
     public let totalCount: Int
     public let offset: Int
     public let limit: Int
+    public let syncedAt: Date?
 
-    public init(alerts: [DisasterAlert], totalCount: Int, offset: Int, limit: Int) {
+    public init(
+        alerts: [DisasterAlert],
+        totalCount: Int,
+        offset: Int,
+        limit: Int,
+        syncedAt: Date? = nil
+    ) {
         self.alerts = alerts
         self.totalCount = max(totalCount, 0)
         self.offset = max(offset, 0)
         self.limit = max(limit, 0)
+        self.syncedAt = syncedAt
     }
 
     /// 다음 페이지 요청에 사용할 서버 기준 offset.

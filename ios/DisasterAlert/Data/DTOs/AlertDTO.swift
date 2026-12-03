@@ -11,12 +11,14 @@ public struct AlertListResponseDTO: Decodable, Sendable {
         alerts.map { $0.toDomainModel() }
     }
 
-    public func toDomainPage() -> AlertPage {
-        AlertPage(
+    public func toDomainPage(fallbackSyncedAt: Date? = nil) -> AlertPage {
+        let resolvedSyncedAt = syncedAt.flatMap(APIClient.parseISO8601Date) ?? fallbackSyncedAt
+        return AlertPage(
             alerts: toDomainAlerts(),
             totalCount: totalCount,
             offset: offset,
-            limit: limit
+            limit: limit,
+            syncedAt: resolvedSyncedAt
         )
     }
 }

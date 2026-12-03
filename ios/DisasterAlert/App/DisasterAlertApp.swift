@@ -6,14 +6,19 @@ struct DisasterAlertApp: App {
         repository: UserDefaultsSettingsRepository()
     )
     private let alertRepository: AlertRepositoryProtocol
+    private let feedCache: any AlertFeedCacheProtocol
     private let regionCatalogRepository = RegionCatalogRepository()
 
     init() {
         let useSampleMode = ProcessInfo.processInfo.environment["USE_SAMPLE_ALERTS"] == "1"
+        let resolvedFeedCache = FileAlertFeedCache(
+            fileName: useSampleMode ? "recent-feed-sample-v1.json" : "recent-feed-v1.json"
+        )
+        self.feedCache = resolvedFeedCache
         if useSampleMode {
             self.alertRepository = SampleAlertRepository()
         } else {
-            self.alertRepository = RemoteAlertRepository()
+            self.alertRepository = RemoteAlertRepository(feedCache: resolvedFeedCache)
         }
     }
 
@@ -44,7 +49,8 @@ struct DisasterAlertApp: App {
         MainTabView(
             settingsStore: settingsStore,
             alertRepository: alertRepository,
-            regionCatalogProvider: regionCatalogRepository
+            regionCatalogProvider: regionCatalogRepository,
+            feedCache: feedCache
         )
     }
 }
