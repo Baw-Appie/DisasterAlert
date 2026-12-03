@@ -30,60 +30,60 @@ private actor RequestRecorder {
 }
 
 final class SafetyDataAPIDecodingTests: XCTestCase {
-    func testRemoteAlertRepositoryDecodesSafetyDataServerResponse() async throws {
-        let sampleServerJSON = """
+    private static let sampleServerJSON = """
+    {
+      "alerts": [
         {
-          "alerts": [
+          "id": "270404",
+          "category": "forestFire",
+          "rawCategoryName": "산불",
+          "severity": "urgent",
+          "message": "(대피명령 발령) 03:09 금산리산70-1 산불 확산. 인근주민 즉시 대피. [강릉시]",
+          "targetRegions": [
             {
-              "id": "270404",
-              "category": "forestFire",
-              "rawCategoryName": "산불",
-              "severity": "urgent",
-              "message": "(대피명령 발령) 03:09 금산리산70-1 산불 확산. 인근주민 즉시 대피. [강릉시]",
-              "targetRegions": [
-                {
-                  "code": "5115034000",
-                  "provinceName": "강원특별자치도",
-                  "districtName": "강릉시",
-                  "neighborhoodName": "성산면"
-                }
-              ],
-              "issuedAt": "2026-12-01T04:01:30+09:00",
-              "senderName": "강릉시",
-              "actionGuidelines": [
-                "산림 인접 지역 주민은 안내에 따라 지정 대피소로 신속히 이동하세요."
-              ]
-            },
-            {
-              "id": "270425",
-              "category": "other",
-              "rawCategoryName": "환경오염사고",
-              "severity": "safety",
-              "message": "암모니아 누출사고 발생. 창문 닫고 외출자제 바랍니다. [증평군]",
-              "targetRegions": [
-                {
-                  "code": "4374500000",
-                  "provinceName": "충청북도",
-                  "districtName": "증평군",
-                  "neighborhoodName": null
-                }
-              ],
-              "issuedAt": "2026-12-02T07:05:41+09:00",
-              "senderName": "증평군",
-              "actionGuidelines": []
+              "code": "5115034000",
+              "provinceName": "강원특별자치도",
+              "districtName": "강릉시",
+              "neighborhoodName": "성산면"
             }
           ],
-          "totalCount": 2,
-          "limit": 100,
-          "offset": 0,
-          "syncedAt": "2026-12-02T04:55:00.000Z"
+          "issuedAt": "2026-12-01T04:01:30+09:00",
+          "senderName": "강릉시",
+          "actionGuidelines": [
+            "산림 인접 지역 주민은 안내에 따라 지정 대피소로 신속히 이동하세요."
+          ]
+        },
+        {
+          "id": "270425",
+          "category": "other",
+          "rawCategoryName": "환경오염사고",
+          "severity": "safety",
+          "message": "암모니아 누출사고 발생. 창문 닫고 외출자제 바랍니다. [증평군]",
+          "targetRegions": [
+            {
+              "code": "4374500000",
+              "provinceName": "충청북도",
+              "districtName": "증평군",
+              "neighborhoodName": null
+            }
+          ],
+          "issuedAt": "2026-12-02T07:05:41+09:00",
+          "senderName": "증평군",
+          "actionGuidelines": []
         }
-        """
+      ],
+      "totalCount": 2,
+      "limit": 100,
+      "offset": 0,
+      "syncedAt": "2026-12-02T04:55:00.000Z"
+    }
+    """
 
+    func testRemoteAlertRepositoryDecodesSafetyDataServerResponse() async throws {
         let recorder = RequestRecorder()
         let stubSession = StubHTTPClient(
             statusCode: 200,
-            responseJSON: sampleServerJSON,
+            responseJSON: Self.sampleServerJSON,
             recorder: recorder
         )
         let baseURL = try XCTUnwrap(URL(string: "http://127.0.0.1:3000"))
