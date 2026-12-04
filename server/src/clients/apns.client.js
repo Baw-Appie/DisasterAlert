@@ -6,8 +6,22 @@ const DEFAULT_ENDPOINTS = Object.freeze({
 });
 
 const INVALID_TOKEN_REASONS = new Set(['BadDeviceToken', 'DeviceTokenNotForTopic', 'Unregistered']);
+const RETRYABLE_STATUS_CODES = new Set([429, 500, 503]);
+const TRANSPORT_FAILURE_REASONS = new Set([
+  'ConnectionFailed',
+  'RequestCreationFailed',
+  'RequestTimeout',
+  'StreamError',
+]);
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 10_000;
+export const MAX_APNS_PAYLOAD_BYTES = 4 * 1024;
+
+function waitForMs(durationMs) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, durationMs);
+  });
+}
 
 export class ApnsClient {
   constructor({
@@ -16,6 +30,7 @@ export class ApnsClient {
     endpoints = DEFAULT_ENDPOINTS,
     connectOptions = {},
     requestTimeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+    retryDelaysMs = [],
   } = {}) {
     this.topic = topic;
     this.jwtSigner = jwtSigner;
@@ -25,6 +40,7 @@ export class ApnsClient {
     };
     this.connectOptions = connectOptions;
     this.requestTimeoutMs = requestTimeoutMs;
+    this.retryDelaysMs = Array.isArray(retryDelaysMs) ? [...retryDelaysMs] : [];
     this.sessions = new Map();
   }
 
@@ -54,21 +70,108 @@ export class ApnsClient {
       throw new Error(`Unsupported APNs environment: "${environment}"`);
     }
 
-    let session;
-    try {
-      session = await this.#getOrCreateSession(environment, endpoint);
-    } catch (connectionError) {
+    const requestBodyBuffer = Buffer.from(JSON.stringify(payload), 'utf8');
+    if (requestBodyBuffer.byteLength > MAX_APNS_PAYLOAD_BYTES) {
       return {
         ok: false,
         isInvalidToken: false,
         statusCode: null,
-        reason: connectionError.message || 'ConnectionFailed',
+        reason: 'PayloadTooLarge',
+        apnsId: null,
+      };
+    }
+
+    let retryAttempt = 0;
+    let refreshedExpiredToken = false;
+
+    while (true) {
+      const attemptOutcome = await this.#sendSingleAttempt({
+        token,
+        environment,
+        endpoint,
+        requestBodyBuffer,
+        collapseId,
+        expirationEpochSeconds,
+      });
+
+      if (attemptOutcome.ok) {
+        return attemptOutcome;
+      }
+
+      if (
+        attemptOutcome.statusCode === 403 &&
+        attemptOutcome.reason === 'ExpiredProviderToken' &&
+        !refreshedExpiredToken
+      ) {
+        this.jwtSigner.invalidate();
+        refreshedExpiredToken = true;
+        continue;
+      }
+
+      const isRetryable =
+        (attemptOutcome.statusCode !== null &&
+          RETRYABLE_STATUS_CODES.has(attemptOutcome.statusCode)) ||
+        (attemptOutcome.statusCode === null &&
+          TRANSPORT_FAILURE_REASONS.has(attemptOutcome.reason));
+
+      if (isRetryable && retryAttempt < this.retryDelaysMs.length) {
+        const retryDelayMs = this.retryDelaysMs[retryAttempt];
+        retryAttempt += 1;
+        await waitForMs(retryDelayMs);
+        continue;
+      }
+
+      return attemptOutcome;
+    }
+  }
+
+  async close() {
+    const closingPromises = [];
+    for (const [environment, session] of this.sessions.entries()) {
+      this.sessions.delete(environment);
+      if (!session.closed && !session.destroyed) {
+        closingPromises.push(
+          new Promise((resolve) => {
+            const forceDestroyTimer = setTimeout(() => {
+              if (!session.destroyed) {
+                session.destroy();
+              }
+              resolve();
+            }, 5_000);
+            forceDestroyTimer.unref?.();
+            session.close(() => {
+              clearTimeout(forceDestroyTimer);
+              resolve();
+            });
+          }),
+        );
+      }
+    }
+    await Promise.all(closingPromises);
+  }
+
+  async #sendSingleAttempt({
+    token,
+    environment,
+    endpoint,
+    requestBodyBuffer,
+    collapseId,
+    expirationEpochSeconds,
+  }) {
+    let session;
+    try {
+      session = await this.#getOrCreateSession(environment, endpoint);
+    } catch {
+      return {
+        ok: false,
+        isInvalidToken: false,
+        statusCode: null,
+        reason: 'ConnectionFailed',
         apnsId: null,
       };
     }
 
     const providerToken = this.jwtSigner.getToken();
-    const requestBodyBuffer = Buffer.from(JSON.stringify(payload), 'utf8');
 
     const headers = {
       ':method': 'POST',
@@ -105,13 +208,13 @@ export class ApnsClient {
       let stream;
       try {
         stream = session.request(headers);
-      } catch (requestError) {
+      } catch {
         this.#evictSession(environment, session);
         finish({
           ok: false,
           isInvalidToken: false,
           statusCode: null,
-          reason: requestError.message || 'RequestCreationFailed',
+          reason: 'RequestCreationFailed',
           apnsId: null,
         });
         return;
@@ -139,12 +242,24 @@ export class ApnsClient {
         responseChunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
       });
 
-      stream.on('error', (streamError) => {
+      stream.on('error', () => {
+        this.#evictSession(environment, session);
         finish({
           ok: false,
           isInvalidToken: false,
           statusCode,
-          reason: streamError.message || 'StreamError',
+          reason: 'StreamError',
+          apnsId,
+        });
+      });
+
+      stream.on('aborted', () => {
+        this.#evictSession(environment, session);
+        finish({
+          ok: false,
+          isInvalidToken: false,
+          statusCode,
+          reason: 'StreamError',
           apnsId,
         });
       });
@@ -193,21 +308,6 @@ export class ApnsClient {
 
       stream.end(requestBodyBuffer);
     });
-  }
-
-  async close() {
-    const closingPromises = [];
-    for (const [environment, session] of this.sessions.entries()) {
-      this.sessions.delete(environment);
-      if (!session.closed && !session.destroyed) {
-        closingPromises.push(
-          new Promise((resolve) => {
-            session.close(() => resolve());
-          }),
-        );
-      }
-    }
-    await Promise.all(closingPromises);
   }
 
   #getOrCreateSession(environment, endpoint) {

@@ -67,13 +67,13 @@ function parseDatabaseUrl(rawDatabaseUrl) {
   return urlText;
 }
 
-function parseTrustProxy(rawTrustProxy) {
-  if (typeof rawTrustProxy === 'boolean') {
-    return rawTrustProxy;
+function parseBooleanFlag(rawFlagValue, envName, defaultValue) {
+  if (typeof rawFlagValue === 'boolean') {
+    return rawFlagValue;
   }
-  const normalized = readOptionalNonEmpty(rawTrustProxy);
+  const normalized = readOptionalNonEmpty(rawFlagValue);
   if (normalized === null) {
-    return false;
+    return defaultValue;
   }
   const lower = normalized.toLowerCase();
   if (lower === 'true' || lower === '1') {
@@ -83,7 +83,7 @@ function parseTrustProxy(rawTrustProxy) {
     return false;
   }
   throw new ConfigValidationError(
-    `TRUST_PROXY must be "true" or "false" (or "1"/"0"), got: "${rawTrustProxy}"`,
+    `${envName} must be "true" or "false" (or "1"/"0"), got: "${rawFlagValue}"`,
   );
 }
 
@@ -191,7 +191,7 @@ export function loadServerConfig(rawEnv = process.env, options = {}) {
   const host = readOptionalNonEmpty(rawEnv.HOST) ?? DEFAULT_HOST;
   const port = parsePort(rawEnv.PORT);
   const databaseUrl = parseDatabaseUrl(rawEnv.DATABASE_URL);
-  const trustProxy = parseTrustProxy(rawEnv.TRUST_PROXY);
+  const trustProxy = parseBooleanFlag(rawEnv.TRUST_PROXY, 'TRUST_PROXY', false);
   const apnsEnvironment = parseApnsEnvironment(rawEnv.APNS_ENVIRONMENT);
   const testPushApiKey = parseTestPushApiKey(rawEnv.TEST_PUSH_API_KEY);
   const apns = parseApnsCredentials(rawEnv, requireApns);
@@ -211,6 +211,13 @@ export function loadServerConfig(rawEnv = process.env, options = {}) {
     'SAFETYDATA_TIMEOUT_MS',
     { min: 500, max: 60_000 },
   );
+  const didimdolReceiverEnabled = parseBooleanFlag(
+    rawEnv.DIDIMDOL_RECEIVER_ENABLED,
+    'DIDIMDOL_RECEIVER_ENABLED',
+    true,
+  );
+  const didimdolCredentialsFile = readOptionalNonEmpty(rawEnv.DIDIMDOL_CREDENTIALS_FILE);
+  const didimdolPersistentIdsFile = readOptionalNonEmpty(rawEnv.DIDIMDOL_PERSISTENT_IDS_FILE);
 
   return Object.freeze({
     host,
@@ -224,6 +231,9 @@ export function loadServerConfig(rawEnv = process.env, options = {}) {
     safetyDataBaseUrl,
     safetyDataSyncIntervalMs,
     safetyDataTimeoutMs,
+    didimdolReceiverEnabled,
+    didimdolCredentialsFile,
+    didimdolPersistentIdsFile,
     bodyLimitBytes: MAX_BODY_BYTES,
   });
 }

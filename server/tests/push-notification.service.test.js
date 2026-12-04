@@ -201,4 +201,131 @@ describe('PushNotificationService', () => {
     assert.equal(provinceSummary.filteredOutCount, 1);
     assert.equal(provinceSummary.sentCount, 4);
   });
+
+  it('enforces IncludeKeyword > ExcludeKeyword priority, user-selectable emergency override, and multi-gu parent city matching', async () => {
+    const repository = new InMemoryDeviceRepository();
+
+    const tokenIncludePriority = makeToken(10);
+    const tokenEmergencyOverrideOn = makeToken(11);
+    const tokenEmergencyOverrideOff = makeToken(12);
+    const tokenSuwonYeongtong = makeToken(13);
+
+    await repository.upsertDevice(
+      validateDeviceRegistrationPayload(
+        {
+          token: tokenIncludePriority,
+          environment: 'production',
+          regionCodes: ['11500'],
+          alertMode: 'normal',
+          soundName: 'default',
+          keywordFilterMode: 'include_and_exclude',
+          includeKeywords: ['침수'],
+          excludeKeywords: ['훈련', '점검'],
+        },
+        'production',
+      ),
+    );
+
+    await repository.upsertDevice(
+      validateDeviceRegistrationPayload(
+        {
+          token: tokenEmergencyOverrideOn,
+          environment: 'sandbox',
+          regionCodes: ['26440'],
+          alertMode: 'critical',
+          soundName: 'siren.caf',
+          criticalVolume: 1,
+          isEmergencyOverrideEnabled: true,
+          keywordFilterMode: 'block',
+          keywords: ['훈련'],
+        },
+        'production',
+      ),
+    );
+
+    await repository.upsertDevice(
+      validateDeviceRegistrationPayload(
+        {
+          token: tokenEmergencyOverrideOff,
+          environment: 'sandbox',
+          regionCodes: ['26440'],
+          alertMode: 'critical',
+          soundName: 'siren.caf',
+          criticalVolume: 1,
+          isEmergencyOverrideEnabled: false,
+          keywordFilterMode: 'block',
+          keywords: ['훈련'],
+        },
+        'production',
+      ),
+    );
+
+    await repository.upsertDevice(
+      validateDeviceRegistrationPayload(
+        {
+          token: tokenSuwonYeongtong,
+          environment: 'production',
+          regionCodes: ['41117'],
+          alertMode: 'normal',
+          soundName: 'default',
+        },
+        'production',
+      ),
+    );
+
+    const dispatchedCalls = [];
+    const service = new PushNotificationService({
+      deviceRepository: repository,
+      apnsClient: {
+        async sendNotification(callArgs) {
+          dispatchedCalls.push(callArgs);
+          return { ok: true, isInvalidToken: false, statusCode: 200, reason: null, apnsId: 'id' };
+        },
+      },
+    });
+
+    // 1) 포함 키워드('침수')와 제외 키워드('훈련')가 동시에 포함된 경우 → 포함 우선 전달
+    await service.broadcastAlert({
+      title: '[안전안내] 강서구 배수펌프 훈련 및 침수 대비 안내',
+      body: '저지대 주민은 유의하시기 바랍니다.',
+      regionCodes: ['11500'],
+    });
+    assert.equal(dispatchedCalls.length, 1);
+    assert.equal(dispatchedCalls[0].token, tokenIncludePriority);
+
+    // 2) 제외 키워드('점검')만 매칭되고 포함 키워드는 없는 경우 → 제외됨
+    dispatchedCalls.length = 0;
+    await service.broadcastAlert({
+      title: '[안전안내] 강서구 시설물 정기 점검 안내',
+      body: '안전 유의 바랍니다.',
+      regionCodes: ['11500'],
+    });
+    assert.equal(dispatchedCalls.length, 0);
+
+    // 3) [위급재난] 발생 시 isEmergencyOverrideEnabled=true 기기는 타 지역(26440)·제외 키워드('훈련')와 무관하게 Critical Alert 수신
+    dispatchedCalls.length = 0;
+    const emergencySummary = await service.broadcastAlert({
+      title: '[위급재난] 민방공 대피 훈련 발령',
+      body: '가까운 대피소로 이동하세요.',
+      regionCodes: ['11500'],
+    });
+    assert.equal(emergencySummary.emergencyOverrideCount, 1);
+    const emergencyTokens = dispatchedCalls.map((entry) => entry.token);
+    assert.deepEqual(emergencyTokens, [tokenEmergencyOverrideOn]);
+    assert.deepEqual(dispatchedCalls[0].payload.aps.sound, {
+      critical: 1,
+      name: 'siren.caf',
+      volume: 1,
+    });
+
+    // 4) 경기도 수원시 전체('41110') 발령 → 수원시 영통구('41117') 구독자에게 매칭 전달
+    dispatchedCalls.length = 0;
+    await service.broadcastAlert({
+      title: '[안전안내] 수원시 전역 강풍 주의',
+      body: '시설물 관리에 유의하세요.',
+      regionCodes: ['41110'],
+    });
+    assert.equal(dispatchedCalls.length, 1);
+    assert.equal(dispatchedCalls[0].token, tokenSuwonYeongtong);
+  });
 });

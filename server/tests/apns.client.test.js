@@ -101,7 +101,7 @@ describe('ApnsJwtSigner and ApnsClient', () => {
     assert.notEqual(refreshedJwt, firstJwt);
   });
 
-  it('routes HTTP/2 requests to sandbox and production APNs independently and classifies responses', async () => {
+  it('routes HTTP/2 requests to sandbox and production APNs independently, enforces 4KB limit, and retries transient errors', async () => {
     const { privateKey } = createTestKeyPair();
     const signer = new ApnsJwtSigner({
       teamId: 'TEAM123456',
@@ -116,6 +116,9 @@ describe('ApnsJwtSigner and ApnsClient', () => {
       return { statusCode: 200, apnsId: 'sandbox-apns-id-1' };
     });
 
+    let transientCounter = 0;
+    let expiredJwtCounter = 0;
+
     const productionMock = createInMemoryApnsHttp2Server(({ headers }) => {
       if (headers[':path'].endsWith('badtoken')) {
         return { statusCode: 400, body: { reason: 'BadDeviceToken' } };
@@ -123,12 +126,27 @@ describe('ApnsJwtSigner and ApnsClient', () => {
       if (headers[':path'].endsWith('fail503')) {
         return { statusCode: 503, body: { reason: 'ServiceUnavailable' } };
       }
+      if (headers[':path'].endsWith('flaky503')) {
+        transientCounter += 1;
+        if (transientCounter === 1) {
+          return { statusCode: 503, body: { reason: 'ServiceUnavailable' } };
+        }
+        return { statusCode: 200, apnsId: 'prod-recovered-id' };
+      }
+      if (headers[':path'].endsWith('expiredjwt')) {
+        expiredJwtCounter += 1;
+        if (expiredJwtCounter === 1) {
+          return { statusCode: 403, body: { reason: 'ExpiredProviderToken' } };
+        }
+        return { statusCode: 200, apnsId: 'prod-refreshed-jwt-id' };
+      }
       return { statusCode: 200, apnsId: 'prod-apns-id-1' };
     });
 
     const apnsClient = new ApnsClient({
       topic: 'com.example.app',
       jwtSigner: signer,
+      retryDelaysMs: [5, 10],
       endpoints: {
         sandbox: 'http://sandbox.apns.local',
         production: 'http://production.apns.local',
@@ -179,6 +197,38 @@ describe('ApnsJwtSigner and ApnsClient', () => {
         name: 'warning.caf',
         volume: 1,
       });
+
+      const oversizedResult = await apnsClient.sendNotification({
+        token: SAMPLE_TOKEN,
+        environment: 'production',
+        payload: {
+          aps: {
+            alert: { title: '초과 알림', body: '가'.repeat(2_000) },
+            sound: 'default',
+          },
+        },
+      });
+      assert.equal(oversizedResult.ok, false);
+      assert.equal(oversizedResult.isInvalidToken, false);
+      assert.equal(oversizedResult.reason, 'PayloadTooLarge');
+
+      const recovered503 = await apnsClient.sendNotification({
+        token: `${SAMPLE_TOKEN.slice(0, 56)}flaky503`,
+        environment: 'production',
+        payload: { aps: { alert: { title: 't', body: 'b' }, sound: 'default' } },
+      });
+      assert.equal(recovered503.ok, true);
+      assert.equal(recovered503.apnsId, 'prod-recovered-id');
+      assert.equal(transientCounter, 2);
+
+      const refreshedJwtResult = await apnsClient.sendNotification({
+        token: `${SAMPLE_TOKEN.slice(0, 54)}expiredjwt`,
+        environment: 'production',
+        payload: { aps: { alert: { title: 't', body: 'b' }, sound: 'default' } },
+      });
+      assert.equal(refreshedJwtResult.ok, true);
+      assert.equal(refreshedJwtResult.apnsId, 'prod-refreshed-jwt-id');
+      assert.equal(expiredJwtCounter, 2);
 
       const unregisteredResult = await apnsClient.sendNotification({
         token: `${SAMPLE_TOKEN.slice(0, 56)}deadbeef`,

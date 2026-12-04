@@ -28,19 +28,28 @@ enum KeywordFilterMode {
   none
   block
   allow
+  include_and_exclude
 
   @@map("keyword_filter_mode")
 }
 
+enum KeywordKind {
+  include
+  exclude
+
+  @@map("keyword_kind")
+}
+
 model Device {
-  token             String            @id
-  environment       ApnsEnvironment
-  alertMode         AlertMode         @map("alert_mode")
-  soundName         String            @map("sound_name")
-  criticalVolume    Float?            @map("critical_volume")
-  keywordFilterMode KeywordFilterMode @default(none) @map("keyword_filter_mode")
-  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  token                      String            @id
+  environment                ApnsEnvironment
+  alertMode                  AlertMode         @map("alert_mode")
+  soundName                  String            @map("sound_name")
+  criticalVolume             Float?            @map("critical_volume")
+  keywordFilterMode          KeywordFilterMode @default(none) @map("keyword_filter_mode")
+  isEmergencyOverrideEnabled Boolean           @default(false) @map("is_emergency_override_enabled")
+  createdAt                  DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                  DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   regions  DeviceRegion[]
   keywords DeviceKeyword[]
@@ -60,12 +69,32 @@ model DeviceRegion {
 
 model DeviceKeyword {
   token             String
+  kind              KeywordKind @default(exclude)
   keyword           String
-  normalizedKeyword String @map("normalized_keyword")
-  position          Int    @default(0)
-  device            Device @relation(fields: [token], references: [token], onDelete: Cascade)
+  normalizedKeyword String      @map("normalized_keyword")
+  position          Int         @default(0)
+  device            Device      @relation(fields: [token], references: [token], onDelete: Cascade)
 
-  @@id([token, normalizedKeyword])
-  @@index([token, position], map: "idx_device_keywords_token_position")
+  @@id([token, kind, normalizedKeyword])
+  @@index([token, kind, position], map: "idx_device_keywords_token_kind_position")
   @@map("device_keywords")
+}
+
+model FcmReceiverCredential {
+  id              String   @id @default("safekorea_default")
+  fcmToken        String   @map("fcm_token")
+  credentialsJson Json     @map("credentials_json")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("fcm_receiver_credentials")
+}
+
+model FcmProcessedMessage {
+  persistentId String   @id @map("persistent_id")
+  fcmMessageId String?  @map("fcm_message_id")
+  receivedAt   DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  @@index([receivedAt], map: "idx_fcm_processed_messages_received_at")
+  @@map("fcm_processed_messages")
 }
