@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   ValidationError,
+  parseIncomingRegionCodes,
   validateDeviceRegistrationPayload,
 } from '../src/services/device-validation.service.js';
 
 const SAMPLE_TOKEN = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
 describe('validateDeviceRegistrationPayload', () => {
-  it('validates normal registration and defaults environment when omitted', () => {
+  it('validates normal registration and defaults environment and emergency override when omitted', () => {
     const validated = validateDeviceRegistrationPayload(
       {
         token: SAMPLE_TOKEN.toUpperCase(),
@@ -25,8 +26,11 @@ describe('validateDeviceRegistrationPayload', () => {
     assert.equal(validated.alertMode, 'normal');
     assert.equal(validated.soundName, 'default');
     assert.equal(validated.criticalVolume, null);
+    assert.equal(validated.isEmergencyOverrideEnabled, false);
     assert.equal(validated.keywordFilterMode, 'none');
     assert.deepEqual(validated.keywords, []);
+    assert.deepEqual(validated.includeKeywords, []);
+    assert.deepEqual(validated.excludeKeywords, []);
   });
 
   it('validates critical registration with criticalVolume boundaries 0 and 1', () => {
@@ -188,6 +192,10 @@ describe('validateDeviceRegistrationPayload', () => {
       { keyword: '훈련', normalizedKeyword: '훈련' },
       { keyword: '테스트', normalizedKeyword: '테스트' },
     ]);
+    assert.deepEqual(validFilter.excludeKeywords, [
+      { keyword: '훈련', normalizedKeyword: '훈련' },
+      { keyword: '테스트', normalizedKeyword: '테스트' },
+    ]);
 
     const clearedFilter = validateDeviceRegistrationPayload(
       {
@@ -252,5 +260,92 @@ describe('validateDeviceRegistrationPayload', () => {
         ),
       ValidationError,
     );
+  });
+
+  it('validates include_and_exclude mode and isEmergencyOverrideEnabled user option', () => {
+    const combined = validateDeviceRegistrationPayload(
+      {
+        token: SAMPLE_TOKEN,
+        regionCodes: ['11500'],
+        alertMode: 'critical',
+        soundName: 'warning.caf',
+        criticalVolume: 0.8,
+        isEmergencyOverrideEnabled: true,
+        keywordFilterMode: 'include_and_exclude',
+        includeKeywords: ['침수', '지진'],
+        excludeKeywords: ['훈련', '안전점검'],
+      },
+      'production',
+    );
+
+    assert.equal(combined.isEmergencyOverrideEnabled, true);
+    assert.equal(combined.keywordFilterMode, 'include_and_exclude');
+    assert.deepEqual(combined.includeKeywords, [
+      { keyword: '침수', normalizedKeyword: '침수' },
+      { keyword: '지진', normalizedKeyword: '지진' },
+    ]);
+    assert.deepEqual(combined.excludeKeywords, [
+      { keyword: '훈련', normalizedKeyword: '훈련' },
+      { keyword: '안전점검', normalizedKeyword: '안전점검' },
+    ]);
+
+    assert.throws(
+      () =>
+        validateDeviceRegistrationPayload(
+          {
+            token: SAMPLE_TOKEN,
+            regionCodes: ['11500'],
+            alertMode: 'normal',
+            soundName: 'default',
+            keywordFilterMode: 'include_and_exclude',
+            includeKeywords: [],
+            excludeKeywords: [],
+          },
+          'production',
+        ),
+      ValidationError,
+    );
+
+    assert.throws(
+      () =>
+        validateDeviceRegistrationPayload(
+          {
+            token: SAMPLE_TOKEN,
+            regionCodes: ['11500'],
+            alertMode: 'normal',
+            soundName: 'default',
+            keywordFilterMode: 'include_and_exclude',
+            keywords: ['호우'],
+          },
+          'production',
+        ),
+      ValidationError,
+    );
+
+    assert.throws(
+      () =>
+        validateDeviceRegistrationPayload(
+          {
+            token: SAMPLE_TOKEN,
+            regionCodes: ['11500'],
+            alertMode: 'normal',
+            soundName: 'default',
+            isEmergencyOverrideEnabled: 'yes',
+          },
+          'production',
+        ),
+      ValidationError,
+    );
+  });
+
+  it('parses incoming comma-separated bAddrCd codes without 32-item registration cap', () => {
+    const fortyCodes = Array.from({ length: 40 }, (_, idx) => String(41001 + idx).padStart(5, '0'));
+    const rawCsv = `${fortyCodes.join(', ')}, invalid, 1234, ${fortyCodes[0]}`;
+    const parsed = parseIncomingRegionCodes(rawCsv);
+
+    assert.equal(parsed.length, 40);
+    assert.equal(parsed[0], '41001');
+    assert.deepEqual(parseIncomingRegionCodes(''), []);
+    assert.deepEqual(parseIncomingRegionCodes(null), []);
   });
 });

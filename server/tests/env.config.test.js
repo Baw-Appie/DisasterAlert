@@ -19,6 +19,9 @@ describe('loadServerConfig', () => {
       SAFETYDATA_BASE_URL: 'https://www.safetydata.go.kr/V2/api/DSSP-IF-00247',
       SAFETYDATA_SYNC_INTERVAL_MS: '120000',
       SAFETYDATA_TIMEOUT_MS: '8000',
+      DIDIMDOL_RECEIVER_ENABLED: 'false',
+      DIDIMDOL_CREDENTIALS_FILE: '/run/secrets/credentials.json',
+      DIDIMDOL_PERSISTENT_IDS_FILE: '/run/secrets/persistentIds.json',
     });
 
     assert.deepEqual(config, {
@@ -38,6 +41,9 @@ describe('loadServerConfig', () => {
       safetyDataBaseUrl: 'https://www.safetydata.go.kr/V2/api/DSSP-IF-00247',
       safetyDataSyncIntervalMs: 120000,
       safetyDataTimeoutMs: 8000,
+      didimdolReceiverEnabled: false,
+      didimdolCredentialsFile: '/run/secrets/credentials.json',
+      didimdolPersistentIdsFile: '/run/secrets/persistentIds.json',
       bodyLimitBytes: 8192,
     });
   });
@@ -58,6 +64,9 @@ describe('loadServerConfig', () => {
     assert.equal(config.safetyDataBaseUrl, 'https://www.safetydata.go.kr/V2/api/DSSP-IF-00247');
     assert.equal(config.safetyDataSyncIntervalMs, 180000);
     assert.equal(config.safetyDataTimeoutMs, 20000);
+    assert.equal(config.didimdolReceiverEnabled, true);
+    assert.equal(config.didimdolCredentialsFile, null);
+    assert.equal(config.didimdolPersistentIdsFile, null);
     assert.equal(config.bodyLimitBytes, 8192);
   });
 
@@ -71,6 +80,10 @@ describe('loadServerConfig', () => {
     assert.throws(() => loadServerConfig({ APNS_ENVIRONMENT: 'staging' }), ConfigValidationError);
     assert.throws(() => loadServerConfig({ PORT: '70000' }), ConfigValidationError);
     assert.throws(() => loadServerConfig({ TRUST_PROXY: 'maybe' }), ConfigValidationError);
+    assert.throws(
+      () => loadServerConfig({ DIDIMDOL_RECEIVER_ENABLED: 'invalid' }),
+      ConfigValidationError,
+    );
     assert.throws(() => loadServerConfig({ DATABASE_URL: 'not-a-url' }), ConfigValidationError);
     assert.throws(
       () => loadServerConfig({ DATABASE_URL: 'file:./dev.sqlite' }),

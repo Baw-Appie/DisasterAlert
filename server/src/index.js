@@ -19,6 +19,14 @@ export async function startServer(rawEnv = process.env) {
     );
   }
 
+  if (config.didimdolReceiverEnabled) {
+    await app.didimdolPushReceiverService.start();
+  } else {
+    app.log.info(
+      'DIDIMDOL_RECEIVER_ENABLED is false; SafeKorea FCM notification receiver is disabled.',
+    );
+  }
+
   if (!config.safetyDataApiKey) {
     app.log.warn(
       'SAFETYDATA_API_KEY is not configured; /api/alerts endpoints will return 503 unless cached alerts exist.',
@@ -61,6 +69,7 @@ export async function startServer(rawEnv = process.env) {
     });
   } catch (listenError) {
     app.log.error(listenError, 'Failed to start server');
+    await app.close().catch(() => {});
     process.exit(1);
   }
 

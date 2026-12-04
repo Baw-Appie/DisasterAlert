@@ -29,6 +29,7 @@ describe('Fastify device and health API routes', () => {
     }),
     rateLimitOptions = {},
     deviceRepository = new InMemoryDeviceRepository(),
+    didimdolPushReceiverService = null,
   } = {}) {
     const config = loadServerConfig({
       DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/disaster_alert?schema=public',
@@ -51,13 +52,14 @@ describe('Fastify device and health API routes', () => {
       config,
       deviceRepository,
       apnsClient: mockApnsClient,
+      didimdolPushReceiverService,
       rateLimitOptions,
     });
     activeApps.push(app);
     return { app, deviceRepository, recordedNotifications };
   }
 
-  it('serves GET /health with 200 OK when database is healthy and 503 when unavailable', async () => {
+  it('serves GET /health with 200 OK when database is healthy and 503 when unavailable or receiver is still connecting', async () => {
     const { app, deviceRepository } = await createTestServer();
     const okResponse = await app.inject({
       method: 'GET',
@@ -75,9 +77,46 @@ describe('Fastify device and health API routes', () => {
 
     assert.equal(unavailableResponse.statusCode, 503);
     assert.deepEqual(unavailableResponse.json(), { status: 'unavailable' });
+
+    let receiverStatus = 'connecting';
+    const { app: receiverAwareApp } = await createTestServer({
+      didimdolPushReceiverService: {
+        get isActive() {
+          return true;
+        },
+        get isReady() {
+          return receiverStatus === 'listening';
+        },
+        get status() {
+          return receiverStatus;
+        },
+        async stop() {},
+      },
+    });
+
+    const startingResponse = await receiverAwareApp.inject({
+      method: 'GET',
+      url: '/health',
+    });
+    assert.equal(startingResponse.statusCode, 503);
+    assert.deepEqual(startingResponse.json(), {
+      status: 'starting',
+      receiver: 'connecting',
+    });
+
+    receiverStatus = 'listening';
+    const readyResponse = await receiverAwareApp.inject({
+      method: 'GET',
+      url: '/health',
+    });
+    assert.equal(readyResponse.statusCode, 200);
+    assert.deepEqual(readyResponse.json(), {
+      status: 'ok',
+      receiver: 'listening',
+    });
   });
 
-  it('registers, updates, clears keyword filters, and unregisters devices with 204 No Content', async () => {
+  it('registers, updates (including include_and_exclude and isEmergencyOverrideEnabled), clears keyword filters, and unregisters devices with 204 No Content', async () => {
     const { app } = await createTestServer();
 
     const createResponse = await app.inject({
@@ -98,8 +137,9 @@ describe('Fastify device and health API routes', () => {
     assert.equal(storedInitial.environment, 'sandbox');
     assert.deepEqual(storedInitial.regionCodes, ['11500']);
     assert.equal(storedInitial.alertMode, 'normal');
+    assert.equal(storedInitial.isEmergencyOverrideEnabled, false);
 
-    const updateCriticalWithKeywords = await app.inject({
+    const updateCombinedPolicy = await app.inject({
       method: 'PUT',
       url: '/v1/devices',
       payload: {
@@ -109,11 +149,13 @@ describe('Fastify device and health API routes', () => {
         alertMode: 'critical',
         soundName: 'warning.caf',
         criticalVolume: 1,
-        keywordFilterMode: 'block',
-        keywords: ['훈련', '테스트'],
+        isEmergencyOverrideEnabled: true,
+        keywordFilterMode: 'include_and_exclude',
+        includeKeywords: ['침수'],
+        excludeKeywords: ['훈련', '테스트'],
       },
     });
-    assert.equal(updateCriticalWithKeywords.statusCode, 204);
+    assert.equal(updateCombinedPolicy.statusCode, 204);
 
     const storedUpdated = await app.deviceRepository.findDeviceByToken(TOKEN_A);
     assert.equal(storedUpdated.environment, 'production');
@@ -121,8 +163,10 @@ describe('Fastify device and health API routes', () => {
     assert.equal(storedUpdated.alertMode, 'critical');
     assert.equal(storedUpdated.soundName, 'warning.caf');
     assert.equal(storedUpdated.criticalVolume, 1);
-    assert.equal(storedUpdated.keywordFilterMode, 'block');
-    assert.equal(storedUpdated.keywords.length, 2);
+    assert.equal(storedUpdated.isEmergencyOverrideEnabled, true);
+    assert.equal(storedUpdated.keywordFilterMode, 'include_and_exclude');
+    assert.equal(storedUpdated.includeKeywords.length, 1);
+    assert.equal(storedUpdated.excludeKeywords.length, 2);
 
     const clearKeywordsByOmitting = await app.inject({
       method: 'PUT',
@@ -141,6 +185,7 @@ describe('Fastify device and health API routes', () => {
     assert.equal(storedCleared.keywordFilterMode, 'none');
     assert.deepEqual(storedCleared.keywords, []);
     assert.equal(storedCleared.criticalVolume, null);
+    assert.equal(storedCleared.isEmergencyOverrideEnabled, false);
 
     const deleteExisting = await app.inject({
       method: 'DELETE',

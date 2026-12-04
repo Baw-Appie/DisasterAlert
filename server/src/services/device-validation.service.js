@@ -1,12 +1,13 @@
 const VALID_ENVIRONMENTS = new Set(['sandbox', 'production']);
 const VALID_ALERT_MODES = new Set(['normal', 'critical']);
-const VALID_KEYWORD_FILTER_MODES = new Set(['none', 'block', 'allow']);
+const VALID_KEYWORD_FILTER_MODES = new Set(['none', 'block', 'allow', 'include_and_exclude']);
 
 const MIN_TOKEN_HEX_LENGTH = 64;
 const MAX_TOKEN_HEX_LENGTH = 512;
 const MIN_REGION_CODES = 1;
 const MAX_REGION_CODES = 32;
 const ALL_REGIONS_CODE = '00000';
+const REGION_CODE_PATTERN = /^[0-9]{5}$/;
 const MAX_SOUND_NAME_LENGTH = 128;
 const MIN_KEYWORDS = 1;
 const MAX_KEYWORDS = 32;
@@ -42,17 +43,18 @@ export function validateDeviceToken(rawToken) {
   if (typeof rawToken !== 'string') {
     throw new ValidationError('token must be a hexadecimal string');
   }
+  const trimmedToken = rawToken.trim();
   if (
-    rawToken.length < MIN_TOKEN_HEX_LENGTH ||
-    rawToken.length > MAX_TOKEN_HEX_LENGTH ||
-    rawToken.length % 2 !== 0 ||
-    !/^[0-9a-fA-F]+$/.test(rawToken)
+    trimmedToken.length < MIN_TOKEN_HEX_LENGTH ||
+    trimmedToken.length > MAX_TOKEN_HEX_LENGTH ||
+    trimmedToken.length % 2 !== 0 ||
+    !/^[0-9a-fA-F]+$/.test(trimmedToken)
   ) {
     throw new ValidationError(
       `token must be an even-length hexadecimal string between ${MIN_TOKEN_HEX_LENGTH} and ${MAX_TOKEN_HEX_LENGTH} characters`,
     );
   }
-  return rawToken.toLowerCase();
+  return trimmedToken.toLowerCase();
 }
 
 export function validateEnvironment(rawEnvironment, defaultEnvironment) {
@@ -77,7 +79,7 @@ export function validateRegionCodes(rawRegionCodes) {
 
   const seenCodes = new Set();
   for (const regionCode of rawRegionCodes) {
-    if (typeof regionCode !== 'string' || !/^[0-9]{5}$/.test(regionCode)) {
+    if (typeof regionCode !== 'string' || !REGION_CODE_PATTERN.test(regionCode)) {
       throw new ValidationError('Each regionCode must be a 5-digit numeric string');
     }
     if (seenCodes.has(regionCode)) {
@@ -91,6 +93,54 @@ export function validateRegionCodes(rawRegionCodes) {
   }
 
   return Array.from(seenCodes);
+}
+
+export function parseIncomingRegionCodes(rawRegionValue) {
+  if (typeof rawRegionValue === 'string') {
+    const uniqueCodes = new Set();
+    for (const rawSegment of rawRegionValue.split(',')) {
+      const trimmedCode = rawSegment.trim();
+      if (REGION_CODE_PATTERN.test(trimmedCode)) {
+        uniqueCodes.add(trimmedCode);
+      }
+    }
+    return Array.from(uniqueCodes);
+  }
+
+  if (Array.isArray(rawRegionValue)) {
+    const uniqueCodes = new Set();
+    for (const rawSegment of rawRegionValue) {
+      if (typeof rawSegment === 'string') {
+        const trimmedCode = rawSegment.trim();
+        if (REGION_CODE_PATTERN.test(trimmedCode)) {
+          uniqueCodes.add(trimmedCode);
+        }
+      }
+    }
+    return Array.from(uniqueCodes);
+  }
+
+  return [];
+}
+
+export function validateBroadcastRegionCodes(rawRegionCodes) {
+  if (!Array.isArray(rawRegionCodes) || rawRegionCodes.length === 0) {
+    throw new ValidationError('regionCodes must be a non-empty array of 5-digit region codes');
+  }
+
+  const uniqueCodes = new Set();
+  for (const rawCode of rawRegionCodes) {
+    if (typeof rawCode !== 'string') {
+      throw new ValidationError('Each regionCode must be a 5-digit numeric string');
+    }
+    const trimmedCode = rawCode.trim();
+    if (!REGION_CODE_PATTERN.test(trimmedCode)) {
+      throw new ValidationError('Each regionCode must be a 5-digit numeric string');
+    }
+    uniqueCodes.add(trimmedCode);
+  }
+
+  return Array.from(uniqueCodes);
 }
 
 export function validateSoundName(rawSoundName) {
@@ -157,12 +207,88 @@ export function validateAlertModeAndVolume(rawAlertMode, rawCriticalVolume) {
   };
 }
 
-export function validateKeywordFilter(rawKeywordFilterMode, rawKeywords) {
+export function validateEmergencyOverride(rawIsEmergencyOverrideEnabled) {
+  if (rawIsEmergencyOverrideEnabled === undefined) {
+    return false;
+  }
+  if (typeof rawIsEmergencyOverrideEnabled !== 'boolean') {
+    throw new ValidationError('isEmergencyOverrideEnabled must be a boolean');
+  }
+  return rawIsEmergencyOverrideEnabled;
+}
+
+function validateKeywordEntries(rawList, fieldName, { allowEmpty = false } = {}) {
+  if (!Array.isArray(rawList)) {
+    throw new ValidationError(`${fieldName} must be an array`);
+  }
+
+  const minRequired = allowEmpty ? 0 : MIN_KEYWORDS;
+  if (rawList.length < minRequired || rawList.length > MAX_KEYWORDS) {
+    if (allowEmpty) {
+      throw new ValidationError(`${fieldName} must contain up to ${MAX_KEYWORDS} items`);
+    }
+    throw new ValidationError(
+      `${fieldName} must contain between ${MIN_KEYWORDS} and ${MAX_KEYWORDS} items`,
+    );
+  }
+
+  const normalizedSet = new Set();
+  const validatedEntries = [];
+
+  for (const rawKeyword of rawList) {
+    if (typeof rawKeyword !== 'string') {
+      throw new ValidationError(`Each item in ${fieldName} must be a string`);
+    }
+
+    const trimmedDisplayKeyword = rawKeyword.trim().normalize('NFC');
+    const characterCount = Array.from(trimmedDisplayKeyword).length;
+    if (characterCount < MIN_KEYWORD_LENGTH || characterCount > MAX_KEYWORD_LENGTH) {
+      throw new ValidationError(
+        `Each keyword in ${fieldName} must be between ${MIN_KEYWORD_LENGTH} and ${MAX_KEYWORD_LENGTH} characters after trimming`,
+      );
+    }
+
+    const normalizedKeyword = normalizeComparisonText(trimmedDisplayKeyword);
+    if (normalizedKeyword.length === 0) {
+      throw new ValidationError(`Keyword in ${fieldName} must not be empty`);
+    }
+    if (normalizedSet.has(normalizedKeyword)) {
+      throw new ValidationError(
+        `${fieldName} must not contain duplicates (case- and Unicode-insensitive)`,
+      );
+    }
+
+    normalizedSet.add(normalizedKeyword);
+    validatedEntries.push({
+      keyword: trimmedDisplayKeyword,
+      normalizedKeyword,
+    });
+  }
+
+  return validatedEntries;
+}
+
+function isOmittedOrEmptyArray(rawList) {
+  return rawList === undefined || (Array.isArray(rawList) && rawList.length === 0);
+}
+
+export function validateKeywordFilter(
+  rawKeywordFilterMode,
+  rawKeywords,
+  rawIncludeKeywords,
+  rawExcludeKeywords,
+) {
   if (rawKeywordFilterMode === undefined) {
-    if (rawKeywords === undefined || (Array.isArray(rawKeywords) && rawKeywords.length === 0)) {
+    if (
+      isOmittedOrEmptyArray(rawKeywords) &&
+      isOmittedOrEmptyArray(rawIncludeKeywords) &&
+      isOmittedOrEmptyArray(rawExcludeKeywords)
+    ) {
       return {
         keywordFilterMode: 'none',
         keywords: [],
+        includeKeywords: [],
+        excludeKeywords: [],
       };
     }
     throw new ValidationError('keywordFilterMode is required when keywords are provided');
@@ -172,64 +298,97 @@ export function validateKeywordFilter(rawKeywordFilterMode, rawKeywords) {
     typeof rawKeywordFilterMode !== 'string' ||
     !VALID_KEYWORD_FILTER_MODES.has(rawKeywordFilterMode)
   ) {
-    throw new ValidationError('keywordFilterMode must be "none", "block", or "allow"');
+    throw new ValidationError(
+      'keywordFilterMode must be "none", "block", "allow", or "include_and_exclude"',
+    );
   }
 
   if (rawKeywordFilterMode === 'none') {
-    if (rawKeywords === undefined || (Array.isArray(rawKeywords) && rawKeywords.length === 0)) {
+    if (
+      isOmittedOrEmptyArray(rawKeywords) &&
+      isOmittedOrEmptyArray(rawIncludeKeywords) &&
+      isOmittedOrEmptyArray(rawExcludeKeywords)
+    ) {
       return {
         keywordFilterMode: 'none',
         keywords: [],
+        includeKeywords: [],
+        excludeKeywords: [],
       };
     }
     throw new ValidationError('keywords must be empty when keywordFilterMode is "none"');
   }
 
-  if (!Array.isArray(rawKeywords)) {
-    throw new ValidationError('keywords must be an array when keywordFilterMode is block or allow');
+  if (rawKeywordFilterMode === 'block') {
+    if (!isOmittedOrEmptyArray(rawIncludeKeywords)) {
+      throw new ValidationError(
+        'includeKeywords cannot be provided when keywordFilterMode is "block"',
+      );
+    }
+    if (rawKeywords !== undefined && rawExcludeKeywords !== undefined) {
+      throw new ValidationError(
+        'Provide either keywords or excludeKeywords when keywordFilterMode is "block", not both',
+      );
+    }
+    const sourceList = rawExcludeKeywords !== undefined ? rawExcludeKeywords : rawKeywords;
+    const label = rawExcludeKeywords !== undefined ? 'excludeKeywords' : 'keywords';
+    const excludeKeywords = validateKeywordEntries(sourceList, label);
+    return {
+      keywordFilterMode: 'block',
+      keywords: excludeKeywords,
+      includeKeywords: [],
+      excludeKeywords,
+    };
   }
-  if (rawKeywords.length < MIN_KEYWORDS || rawKeywords.length > MAX_KEYWORDS) {
+
+  if (rawKeywordFilterMode === 'allow') {
+    if (!isOmittedOrEmptyArray(rawExcludeKeywords)) {
+      throw new ValidationError(
+        'excludeKeywords cannot be provided when keywordFilterMode is "allow"',
+      );
+    }
+    if (rawKeywords !== undefined && rawIncludeKeywords !== undefined) {
+      throw new ValidationError(
+        'Provide either keywords or includeKeywords when keywordFilterMode is "allow", not both',
+      );
+    }
+    const sourceList = rawIncludeKeywords !== undefined ? rawIncludeKeywords : rawKeywords;
+    const label = rawIncludeKeywords !== undefined ? 'includeKeywords' : 'keywords';
+    const includeKeywords = validateKeywordEntries(sourceList, label);
+    return {
+      keywordFilterMode: 'allow',
+      keywords: includeKeywords,
+      includeKeywords,
+      excludeKeywords: [],
+    };
+  }
+
+  if (!isOmittedOrEmptyArray(rawKeywords)) {
     throw new ValidationError(
-      `keywords must contain between ${MIN_KEYWORDS} and ${MAX_KEYWORDS} items`,
+      'Use includeKeywords and excludeKeywords instead of keywords when keywordFilterMode is "include_and_exclude"',
     );
   }
 
-  const normalizedSet = new Set();
-  const validatedKeywords = [];
+  const includeKeywords =
+    rawIncludeKeywords === undefined
+      ? []
+      : validateKeywordEntries(rawIncludeKeywords, 'includeKeywords', { allowEmpty: true });
+  const excludeKeywords =
+    rawExcludeKeywords === undefined
+      ? []
+      : validateKeywordEntries(rawExcludeKeywords, 'excludeKeywords', { allowEmpty: true });
 
-  for (const rawKeyword of rawKeywords) {
-    if (typeof rawKeyword !== 'string') {
-      throw new ValidationError('Each keyword must be a string');
-    }
-
-    const trimmedDisplayKeyword = rawKeyword.trim().normalize('NFC');
-    const characterCount = Array.from(trimmedDisplayKeyword).length;
-    if (characterCount < MIN_KEYWORD_LENGTH || characterCount > MAX_KEYWORD_LENGTH) {
-      throw new ValidationError(
-        `Each keyword must be between ${MIN_KEYWORD_LENGTH} and ${MAX_KEYWORD_LENGTH} characters after trimming`,
-      );
-    }
-
-    const normalizedKeyword = normalizeComparisonText(trimmedDisplayKeyword);
-    if (normalizedKeyword.length === 0) {
-      throw new ValidationError('Keyword must not be empty');
-    }
-    if (normalizedSet.has(normalizedKeyword)) {
-      throw new ValidationError(
-        'keywords must not contain duplicates (case- and Unicode-insensitive)',
-      );
-    }
-
-    normalizedSet.add(normalizedKeyword);
-    validatedKeywords.push({
-      keyword: trimmedDisplayKeyword,
-      normalizedKeyword,
-    });
+  if (includeKeywords.length === 0 && excludeKeywords.length === 0) {
+    throw new ValidationError(
+      'At least one item in includeKeywords or excludeKeywords is required when keywordFilterMode is "include_and_exclude"',
+    );
   }
 
   return {
-    keywordFilterMode: rawKeywordFilterMode,
-    keywords: validatedKeywords,
+    keywordFilterMode: 'include_and_exclude',
+    keywords: [...includeKeywords, ...excludeKeywords],
+    includeKeywords,
+    excludeKeywords,
   };
 }
 
@@ -247,6 +406,9 @@ export function validateDeviceRegistrationPayload(rawPayload, defaultEnvironment
     'criticalVolume',
     'keywordFilterMode',
     'keywords',
+    'includeKeywords',
+    'excludeKeywords',
+    'isEmergencyOverrideEnabled',
   ]);
   for (const key of Object.keys(rawPayload)) {
     if (!allowedKeys.has(key)) {
@@ -262,9 +424,14 @@ export function validateDeviceRegistrationPayload(rawPayload, defaultEnvironment
     rawPayload.alertMode,
     rawPayload.criticalVolume,
   );
-  const { keywordFilterMode, keywords } = validateKeywordFilter(
+  const isEmergencyOverrideEnabled = validateEmergencyOverride(
+    rawPayload.isEmergencyOverrideEnabled,
+  );
+  const { keywordFilterMode, keywords, includeKeywords, excludeKeywords } = validateKeywordFilter(
     rawPayload.keywordFilterMode,
     rawPayload.keywords,
+    rawPayload.includeKeywords,
+    rawPayload.excludeKeywords,
   );
 
   return {
@@ -274,8 +441,11 @@ export function validateDeviceRegistrationPayload(rawPayload, defaultEnvironment
     alertMode,
     soundName,
     criticalVolume,
+    isEmergencyOverrideEnabled,
     keywordFilterMode,
     keywords,
+    includeKeywords,
+    excludeKeywords,
   };
 }
 

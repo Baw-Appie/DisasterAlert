@@ -28,7 +28,8 @@
     "@prisma/client": "^7.10.1",
     "dotenv": "^18.0.10",
     "fastify": "^5.2.1",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "push-receiver-v2": "github:Baw-Appie/push-receiver-v2#227e580ae6d9ac54fb37cd931d3fa39571ec293e"
   },
   "devDependencies": {
     "@eslint/js": "^9.21.0",

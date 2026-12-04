@@ -3,9 +3,36 @@ const DEVICE_INCLUDE = {
     orderBy: { regionCode: 'asc' },
   },
   keywords: {
-    orderBy: { position: 'asc' },
+    orderBy: [{ kind: 'asc' }, { position: 'asc' }],
   },
 };
+
+function resolveRegistrationKeywordLists(registration) {
+  if (Array.isArray(registration.includeKeywords) || Array.isArray(registration.excludeKeywords)) {
+    return {
+      includeKeywords: registration.includeKeywords ?? [],
+      excludeKeywords: registration.excludeKeywords ?? [],
+    };
+  }
+
+  const legacyKeywords = Array.isArray(registration.keywords) ? registration.keywords : [];
+  if (registration.keywordFilterMode === 'allow') {
+    return {
+      includeKeywords: legacyKeywords,
+      excludeKeywords: [],
+    };
+  }
+  if (registration.keywordFilterMode === 'block') {
+    return {
+      includeKeywords: [],
+      excludeKeywords: legacyKeywords,
+    };
+  }
+  return {
+    includeKeywords: [],
+    excludeKeywords: [],
+  };
+}
 
 export class DeviceRepository {
   constructor(prismaClient) {
@@ -25,11 +52,24 @@ export class DeviceRepository {
     const regionCreates = registration.regionCodes.map((regionCode) => ({
       regionCode,
     }));
-    const keywordCreates = registration.keywords.map((keywordEntry, position) => ({
-      keyword: keywordEntry.keyword,
-      normalizedKeyword: keywordEntry.normalizedKeyword,
-      position,
-    }));
+
+    const { includeKeywords, excludeKeywords } = resolveRegistrationKeywordLists(registration);
+    const keywordCreates = [
+      ...includeKeywords.map((keywordEntry, position) => ({
+        kind: 'include',
+        keyword: keywordEntry.keyword,
+        normalizedKeyword: keywordEntry.normalizedKeyword,
+        position,
+      })),
+      ...excludeKeywords.map((keywordEntry, position) => ({
+        kind: 'exclude',
+        keyword: keywordEntry.keyword,
+        normalizedKeyword: keywordEntry.normalizedKeyword,
+        position,
+      })),
+    ];
+
+    const isEmergencyOverrideEnabled = Boolean(registration.isEmergencyOverrideEnabled);
 
     await this.prisma.device.upsert({
       where: { token: registration.token },
@@ -40,6 +80,7 @@ export class DeviceRepository {
         soundName: registration.soundName,
         criticalVolume: registration.criticalVolume,
         keywordFilterMode: registration.keywordFilterMode,
+        isEmergencyOverrideEnabled,
         regions: {
           create: regionCreates,
         },
@@ -53,6 +94,7 @@ export class DeviceRepository {
         soundName: registration.soundName,
         criticalVolume: registration.criticalVolume,
         keywordFilterMode: registration.keywordFilterMode,
+        isEmergencyOverrideEnabled,
         regions: {
           deleteMany: {},
           create: regionCreates,
@@ -85,6 +127,17 @@ export class DeviceRepository {
 
   async findAllDevices() {
     const deviceRecords = await this.prisma.device.findMany({
+      include: DEVICE_INCLUDE,
+      orderBy: { token: 'asc' },
+    });
+    return deviceRecords.map((record) => this.#hydrateDevice(record));
+  }
+
+  async findEmergencyOverrideDevices() {
+    const deviceRecords = await this.prisma.device.findMany({
+      where: {
+        isEmergencyOverrideEnabled: true,
+      },
       include: DEVICE_INCLUDE,
       orderBy: { token: 'asc' },
     });
@@ -140,6 +193,32 @@ export class DeviceRepository {
   }
 
   #hydrateDevice(deviceRecord) {
+    const includeKeywords = [];
+    const excludeKeywords = [];
+
+    for (const keywordEntry of deviceRecord.keywords ?? []) {
+      const resolvedKind =
+        keywordEntry.kind ?? (deviceRecord.keywordFilterMode === 'allow' ? 'include' : 'exclude');
+      const simplified = {
+        keyword: keywordEntry.keyword,
+        normalizedKeyword: keywordEntry.normalizedKeyword,
+      };
+      if (resolvedKind === 'include') {
+        includeKeywords.push(simplified);
+      } else {
+        excludeKeywords.push(simplified);
+      }
+    }
+
+    let keywords = [];
+    if (deviceRecord.keywordFilterMode === 'allow') {
+      keywords = includeKeywords;
+    } else if (deviceRecord.keywordFilterMode === 'block') {
+      keywords = excludeKeywords;
+    } else if (deviceRecord.keywordFilterMode === 'include_and_exclude') {
+      keywords = [...includeKeywords, ...excludeKeywords];
+    }
+
     return {
       token: deviceRecord.token,
       environment: deviceRecord.environment,
@@ -147,11 +226,11 @@ export class DeviceRepository {
       alertMode: deviceRecord.alertMode,
       soundName: deviceRecord.soundName,
       criticalVolume: deviceRecord.criticalVolume ?? null,
+      isEmergencyOverrideEnabled: Boolean(deviceRecord.isEmergencyOverrideEnabled),
       keywordFilterMode: deviceRecord.keywordFilterMode,
-      keywords: deviceRecord.keywords.map((keywordEntry) => ({
-        keyword: keywordEntry.keyword,
-        normalizedKeyword: keywordEntry.normalizedKeyword,
-      })),
+      keywords,
+      includeKeywords,
+      excludeKeywords,
       createdAt:
         deviceRecord.createdAt instanceof Date
           ? deviceRecord.createdAt.toISOString()
