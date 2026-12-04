@@ -131,6 +131,7 @@ struct AlertFeedView: View {
                             )
                         )
                     }
+                    .alertSeverityRowBackground(alert.severity)
                 }
 
                 AlertPaginationFooter(

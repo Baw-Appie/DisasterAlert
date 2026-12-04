@@ -8,7 +8,10 @@ struct AlertRowView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center, spacing: 8) {
                 AlertCategoryLabel(category: alert.category, severity: alert.severity)
-                AlertSeverityBadge(severity: alert.severity)
+                AlertSeverityBadge(
+                    severity: alert.severity,
+                    isFilled: alert.severity.isRowHighlighted
+                )
 
                 if let firstKeyword = matchedKeywords.first {
                     Text("#\(firstKeyword.value)")
