@@ -209,6 +209,7 @@ struct AlertSearchView: View {
                 NavigationLink(value: alert) {
                     AlertRowView(alert: alert, matchedKeywords: [])
                 }
+                .alertSeverityRowBackground(alert.severity)
             }
 
             AlertPaginationFooter(
