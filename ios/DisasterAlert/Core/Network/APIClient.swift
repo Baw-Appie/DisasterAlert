@@ -6,6 +6,16 @@ public protocol HTTPDataFetching: Sendable {
 
 extension URLSession: HTTPDataFetching {}
 
+public struct RawHTTPResponse: Sendable {
+    public let statusCode: Int
+    public let body: Data
+
+    public init(statusCode: Int, body: Data) {
+        self.statusCode = statusCode
+        self.body = body
+    }
+}
+
 private struct ServerErrorPayload: Decodable {
     let error: String?
     let message: String?
@@ -54,6 +64,44 @@ public struct APIClient: Sendable {
         } catch {
             throw AlertRepositoryError.invalidResponse
         }
+    }
+
+    public func sendJSON<Body: Encodable>(
+        method: String,
+        path: String,
+        body: Body
+    ) async throws -> RawHTTPResponse {
+        let requestURL = try makeEndpointURL(path: path, queryItems: [])
+        var request = URLRequest(url: requestURL, timeoutInterval: requestTimeout)
+        request.httpMethod = method
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.httpBody = try JSONEncoder().encode(body)
+
+        let responseBytes: Data
+        let urlResponse: URLResponse
+        do {
+            (responseBytes, urlResponse) = try await session.data(for: request)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let urlError as URLError where urlError.code == .cancelled {
+            throw CancellationError()
+        } catch {
+            throw AlertRepositoryError.networkUnavailable
+        }
+
+        guard let httpResponse = urlResponse as? HTTPURLResponse else {
+            throw AlertRepositoryError.invalidResponse
+        }
+
+        return RawHTTPResponse(statusCode: httpResponse.statusCode, body: responseBytes)
+    }
+
+    public static func decodeServerErrorMessage(from responseBytes: Data) -> String? {
+        guard !responseBytes.isEmpty else {
+            return nil
+        }
+        return (try? JSONDecoder().decode(ServerErrorPayload.self, from: responseBytes))?.message
     }
 
     private func makeEndpointURL(path: String, queryItems: [URLQueryItem]) throws -> URL {

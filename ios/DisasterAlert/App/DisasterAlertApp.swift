@@ -2,15 +2,33 @@ import SwiftUI
 
 @main
 struct DisasterAlertApp: App {
-    @State private var settingsStore = SettingsStore(
-        repository: UserDefaultsSettingsRepository()
-    )
+    @UIApplicationDelegateAdaptor(PushNotificationAppDelegate.self) private var appDelegate
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var settingsStore: SettingsStore
+    @State private var pushNotificationManager: PushNotificationManager
+    @State private var hasCompletedInitialPushSetup = false
+
     private let alertRepository: AlertRepositoryProtocol
     private let feedCache: any AlertFeedCacheProtocol
     private let regionCatalogRepository = RegionCatalogRepository()
+    private let shouldAutoSyncPushOnLaunch: Bool
 
     init() {
-        let useSampleMode = ProcessInfo.processInfo.environment["USE_SAMPLE_ALERTS"] == "1"
+        let environment = ProcessInfo.processInfo.environment
+        let useSampleMode = environment["USE_SAMPLE_ALERTS"] == "1"
+        let isRunningUnitTests = environment["XCTestConfigurationFilePath"] != nil
+
+        let initialSettingsStore = SettingsStore(
+            repository: UserDefaultsSettingsRepository()
+        )
+        let initialPushManager = PushNotificationManager()
+        initialSettingsStore.onRuleChanged = { [weak initialPushManager] updatedRule in
+            initialPushManager?.scheduleRuleSync(updatedRule)
+        }
+        self._settingsStore = State(initialValue: initialSettingsStore)
+        self._pushNotificationManager = State(initialValue: initialPushManager)
+        self.shouldAutoSyncPushOnLaunch = !useSampleMode && !isRunningUnitTests
+
         let resolvedFeedCache = FileAlertFeedCache(
             fileName: useSampleMode ? "recent-feed-sample-v1.json" : "recent-feed-v1.json"
         )
@@ -48,9 +66,34 @@ struct DisasterAlertApp: App {
     private var defaultRootView: some View {
         MainTabView(
             settingsStore: settingsStore,
+            pushNotificationManager: pushNotificationManager,
             alertRepository: alertRepository,
             regionCatalogProvider: regionCatalogRepository,
             feedCache: feedCache
         )
+        .task {
+            appDelegate.attach(manager: pushNotificationManager)
+            guard shouldAutoSyncPushOnLaunch else {
+                return
+            }
+            await pushNotificationManager.prepareOnLaunchOrForeground(
+                rule: settingsStore.rule,
+                requestPermissionIfNotDetermined: true
+            )
+            hasCompletedInitialPushSetup = true
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            guard newPhase == .active,
+                  hasCompletedInitialPushSetup,
+                  shouldAutoSyncPushOnLaunch else {
+                return
+            }
+            Task {
+                await pushNotificationManager.prepareOnLaunchOrForeground(
+                    rule: settingsStore.rule,
+                    requestPermissionIfNotDetermined: false
+                )
+            }
+        }
     }
 }
