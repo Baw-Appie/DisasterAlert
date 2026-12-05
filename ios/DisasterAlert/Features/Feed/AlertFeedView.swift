@@ -2,17 +2,20 @@ import SwiftUI
 
 struct AlertFeedView: View {
     @Bindable var settingsStore: SettingsStore
+    var pushNotificationManager: PushNotificationManager
     @State private var viewModel: AlertFeedViewModel
     @State private var isShowingSettings = false
     private let regionCatalogProvider: RegionCatalogProviding
 
     init(
         settingsStore: SettingsStore,
+        pushNotificationManager: PushNotificationManager,
         alertRepository: AlertRepositoryProtocol,
         regionCatalogProvider: RegionCatalogProviding,
         feedCache: any AlertFeedCacheProtocol = InMemoryAlertFeedCache()
     ) {
         self.settingsStore = settingsStore
+        self.pushNotificationManager = pushNotificationManager
         self._viewModel = State(
             initialValue: AlertFeedViewModel(
                 alertRepository: alertRepository,
@@ -48,6 +51,7 @@ struct AlertFeedView: View {
             .navigationDestination(isPresented: $isShowingSettings) {
                 SettingsView(
                     settingsStore: settingsStore,
+                    pushNotificationManager: pushNotificationManager,
                     regionCatalogProvider: regionCatalogProvider
                 )
             }

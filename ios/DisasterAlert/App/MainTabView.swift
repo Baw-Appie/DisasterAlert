@@ -9,6 +9,7 @@ enum AppTab: Hashable {
 
 struct MainTabView: View {
     @Bindable var settingsStore: SettingsStore
+    var pushNotificationManager: PushNotificationManager
     let alertRepository: AlertRepositoryProtocol
     let regionCatalogProvider: RegionCatalogProviding
     var feedCache: any AlertFeedCacheProtocol = FileAlertFeedCache()
@@ -19,6 +20,7 @@ struct MainTabView: View {
         TabView(selection: $selectedTab) {
             AlertFeedView(
                 settingsStore: settingsStore,
+                pushNotificationManager: pushNotificationManager,
                 alertRepository: alertRepository,
                 regionCatalogProvider: regionCatalogProvider,
                 feedCache: feedCache
@@ -51,6 +53,7 @@ struct MainTabView: View {
             NavigationStack {
                 SettingsView(
                     settingsStore: settingsStore,
+                    pushNotificationManager: pushNotificationManager,
                     regionCatalogProvider: regionCatalogProvider
                 )
             }

@@ -43,6 +43,7 @@ struct DebugLaunchRouteView: View {
             NavigationStack {
                 SettingsView(
                     settingsStore: makeSampleSettingsStore(),
+                    pushNotificationManager: makeSamplePushManager(),
                     regionCatalogProvider: regionCatalogProvider
                 )
             }
@@ -107,6 +108,14 @@ struct DebugLaunchRouteView: View {
         )
         repository.saveRule(sampleRule)
         return SettingsStore(repository: repository)
+    }
+
+    @MainActor
+    private func makeSamplePushManager() -> PushNotificationManager {
+        let previewDefaults = UserDefaults(suiteName: "com.undefined.DisasterAlert.preview") ?? .standard
+        return PushNotificationManager(
+            tokenStore: UserDefaultsDeviceTokenStore(userDefaults: previewDefaults)
+        )
     }
 }
 #endif

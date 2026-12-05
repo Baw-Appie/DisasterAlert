@@ -6,9 +6,15 @@ import Observation
 public final class SettingsStore {
     public var rule: AlertFilterRule {
         didSet {
+            guard rule != oldValue else {
+                return
+            }
             repository.saveRule(rule)
+            onRuleChanged?(rule)
         }
     }
+
+    public var onRuleChanged: ((AlertFilterRule) -> Void)?
 
     private let repository: SettingsRepositoryProtocol
 
