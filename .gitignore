@@ -43,3 +43,9 @@ xcuserdata/
 *.dSYM
 .swiftpm/
 .build/
+
+# IDE
+.idea/
+
+# AI system skills
+skills/system/
