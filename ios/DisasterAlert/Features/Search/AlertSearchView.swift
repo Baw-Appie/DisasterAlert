@@ -156,7 +156,7 @@ struct AlertSearchView: View {
             Section {
                 HStack {
                     Spacer()
-                    ProgressView("재난안전데이터를 조회하는 중입니다...")
+                    ProgressView("재난문자를 조회하는 중입니다...")
                         .padding(.vertical, 24)
                     Spacer()
                 }

@@ -4,6 +4,7 @@ import SwiftUI
 enum DebugLaunchRoute: String {
     case detail
     case settings
+    case developerSettings
     case regionPicker
     case keywordFilter
     case search
@@ -42,25 +43,23 @@ struct DebugLaunchRouteView: View {
         case .settings:
             NavigationStack {
                 SettingsView(
-                    settingsStore: makeSampleSettingsStore(),
+                    settingsStore: makeSampleSettingsStore(developerModeEnabled: false),
                     pushNotificationManager: makeSamplePushManager(),
                     regionCatalogProvider: regionCatalogProvider
                 )
             }
 
-        case .regionPicker:
+        case .developerSettings:
             NavigationStack {
-                if let catalog = try? regionCatalogProvider.loadCatalog(),
-                   let seoul = catalog.provinces.first(where: { $0.name == "서울특별시" }),
-                   let gangnam = seoul.districts.first(where: { $0.name == "강남구" }) {
-                    NeighborhoodSelectionView(
-                        province: seoul,
-                        district: gangnam,
-                        settingsStore: makeSampleSettingsStore(),
-                        onRegionSelected: {}
-                    )
-                }
+                DeveloperSettingsView(
+                    settingsStore: makeSampleSettingsStore(developerModeEnabled: true),
+                    pushNotificationManager: makeSamplePushManager(),
+                    userDefaults: previewDefaults
+                )
             }
+
+        case .regionPicker:
+            regionPickerDestination
 
         case .keywordFilter:
             NavigationStack {
@@ -81,10 +80,32 @@ struct DebugLaunchRouteView: View {
         }
     }
 
+    private var previewDefaults: UserDefaults {
+        UserDefaults(suiteName: "com.undefined.DisasterAlert.preview") ?? .standard
+    }
+
+    @ViewBuilder
+    private var regionPickerDestination: some View {
+        NavigationStack {
+            if let catalog = try? regionCatalogProvider.loadCatalog(),
+               let seoul = catalog.provinces.first(where: { $0.name == "서울특별시" }),
+               let gangnam = seoul.districts.first(where: { $0.name == "강남구" }) {
+                NeighborhoodSelectionView(
+                    province: seoul,
+                    district: gangnam,
+                    settingsStore: makeSampleSettingsStore(),
+                    onRegionSelected: {}
+                )
+            }
+        }
+    }
+
     @MainActor
-    private func makeSampleSettingsStore() -> SettingsStore {
-        let previewDefaults = UserDefaults(suiteName: "com.undefined.DisasterAlert.preview") ?? .standard
+    private func makeSampleSettingsStore(developerModeEnabled: Bool? = nil) -> SettingsStore {
         let repository = UserDefaultsSettingsRepository(userDefaults: previewDefaults)
+        if let developerModeEnabled {
+            repository.saveDeveloperModeEnabled(developerModeEnabled)
+        }
         let sampleRule = AlertFilterRule(
             isAlertEnabled: true,
             subscribedRegions: [

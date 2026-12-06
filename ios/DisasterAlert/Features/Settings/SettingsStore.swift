@@ -14,13 +14,25 @@ public final class SettingsStore {
         }
     }
 
+    public var isDeveloperModeEnabled: Bool {
+        didSet {
+            guard isDeveloperModeEnabled != oldValue else {
+                return
+            }
+            repository.saveDeveloperModeEnabled(isDeveloperModeEnabled)
+            onDeveloperModeChanged?(isDeveloperModeEnabled)
+        }
+    }
+
     public var onRuleChanged: ((AlertFilterRule) -> Void)?
+    public var onDeveloperModeChanged: ((Bool) -> Void)?
 
     private let repository: SettingsRepositoryProtocol
 
     public init(repository: SettingsRepositoryProtocol) {
         self.repository = repository
         self.rule = repository.loadRule()
+        self.isDeveloperModeEnabled = repository.loadDeveloperModeEnabled()
     }
 
     public var regionSummaryText: String {

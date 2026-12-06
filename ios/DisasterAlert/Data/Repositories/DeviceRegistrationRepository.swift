@@ -16,9 +16,9 @@ public enum DeviceRegistrationError: LocalizedError, Equatable, Sendable {
         case .invalidToken:
             return "유효한 APNs 기기 토큰 형식이 아닙니다."
         case .invalidEndpoint:
-            return "API 서버 주소 형식이 올바르지 않습니다. 설정에서 서버 주소를 확인해주세요."
+            return "API 서버 주소 형식이 올바르지 않습니다. 개발자 모드의 서버 주소 설정을 확인해주세요."
         case .networkUnavailable:
-            return "서버와 연결할 수 없습니다. Node.js 서버 실행 상태와 네트워크 연결을 확인한 뒤 다시 시도해주세요."
+            return "서버와 연결할 수 없습니다. 네트워크 연결 상태를 확인한 뒤 다시 시도해주세요."
         case .badRequest(let detail):
             return detail ?? "기기 등록 요청 형식이 올바르지 않습니다."
         case .payloadTooLarge:

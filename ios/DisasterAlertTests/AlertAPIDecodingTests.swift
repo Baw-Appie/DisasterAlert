@@ -29,7 +29,7 @@ private actor RequestRecorder {
     }
 }
 
-final class SafetyDataAPIDecodingTests: XCTestCase {
+final class AlertAPIDecodingTests: XCTestCase {
     private static let sampleServerJSON = """
     {
       "alerts": [
@@ -79,14 +79,14 @@ final class SafetyDataAPIDecodingTests: XCTestCase {
     }
     """
 
-    func testRemoteAlertRepositoryDecodesSafetyDataServerResponse() async throws {
+    func testRemoteAlertRepositoryDecodesServerResponse() async throws {
         let recorder = RequestRecorder()
         let stubSession = StubHTTPClient(
             statusCode: 200,
             responseJSON: Self.sampleServerJSON,
             recorder: recorder
         )
-        let baseURL = try XCTUnwrap(URL(string: "http://127.0.0.1:3000"))
+        let baseURL = try XCTUnwrap(URL(string: APIConfiguration.defaultBaseURLString))
         let apiClient = APIClient(session: stubSession, baseURLProvider: { baseURL })
         let repository = RemoteAlertRepository(apiClient: apiClient)
 
@@ -111,7 +111,7 @@ final class SafetyDataAPIDecodingTests: XCTestCase {
 
         let recordedURL = await recorder.lastURL
         let urlString = try XCTUnwrap(recordedURL?.absoluteString)
-        XCTAssertTrue(urlString.contains("/api/alerts/search"))
+        XCTAssertTrue(urlString.hasPrefix("https://disasteralert.appie.dev/api/alerts/search"))
         XCTAssertTrue(urlString.contains("category=forestFire"))
         XCTAssertTrue(urlString.contains("severity=urgent"))
     }
@@ -128,7 +128,7 @@ final class SafetyDataAPIDecodingTests: XCTestCase {
         """
         let recorder = RequestRecorder()
         let stubSession = StubHTTPClient(statusCode: 200, responseJSON: pagedServerJSON, recorder: recorder)
-        let baseURL = try XCTUnwrap(URL(string: "http://127.0.0.1:3000"))
+        let baseURL = try XCTUnwrap(URL(string: APIConfiguration.defaultBaseURLString))
         let repository = RemoteAlertRepository(
             apiClient: APIClient(session: stubSession, baseURLProvider: { baseURL })
         )
@@ -163,7 +163,7 @@ final class SafetyDataAPIDecodingTests: XCTestCase {
         """
         let recorder = RequestRecorder()
         let stubSession = StubHTTPClient(statusCode: 200, responseJSON: pagedServerJSON, recorder: recorder)
-        let baseURL = try XCTUnwrap(URL(string: "http://127.0.0.1:3000"))
+        let baseURL = try XCTUnwrap(URL(string: APIConfiguration.defaultBaseURLString))
         let repository = RemoteAlertRepository(
             apiClient: APIClient(session: stubSession, baseURLProvider: { baseURL })
         )
@@ -191,11 +191,11 @@ final class SafetyDataAPIDecodingTests: XCTestCase {
 
     func testRemoteAlertRepositoryMaps503And502ToFriendlyErrors() async {
         let recorder = RequestRecorder()
-        let baseURL = URL(string: "http://127.0.0.1:3000") ?? URL(fileURLWithPath: "/")
+        let baseURL = URL(string: APIConfiguration.defaultBaseURLString) ?? URL(fileURLWithPath: "/")
 
         let unavailableSession = StubHTTPClient(
             statusCode: 503,
-            responseJSON: #"{"error":"Service Unavailable","message":"SAFETYDATA_API_KEY is not configured"}"#,
+            responseJSON: #"{"error":"Service Unavailable","message":"Alert feed is temporarily unavailable"}"#,
             recorder: recorder
         )
         let unavailableRepo = RemoteAlertRepository(
@@ -208,7 +208,11 @@ final class SafetyDataAPIDecodingTests: XCTestCase {
         } catch let error as AlertRepositoryError {
             XCTAssertEqual(
                 error,
-                .serviceUnavailable(detail: "SAFETYDATA_API_KEY is not configured")
+                .serviceUnavailable(detail: "Alert feed is temporarily unavailable")
+            )
+            XCTAssertEqual(
+                error.localizedDescription,
+                "현재 재난문자 서비스를 일시적으로 이용할 수 없습니다. 잠시 후 다시 시도해주세요."
             )
         } catch {
             XCTFail("Unexpected error type: \(error)")
