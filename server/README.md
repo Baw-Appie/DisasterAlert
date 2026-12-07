@@ -83,22 +83,22 @@ export APNS_ENVIRONMENT=production
 export TEST_PUSH_API_KEY=REPLACE_WITH_AT_LEAST_32_RANDOM_CHARACTERS
 ```
 
-| 구분 | 변수명 | 기본값 | 설명 |
-| :--- | :--- | :--- | :--- |
-| **서버/DB** | `HOST` | `0.0.0.0` | 바인딩 호스트 |
-| **서버/DB** | `PORT` | `3000` | 리슨 포트 (`1~65535`) |
-| **서버/DB** | `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/disaster_alert?schema=public` | PostgreSQL 연결 URL (`postgresql://` 또는 `postgres://`) |
-| **서버/DB** | `TRUST_PROXY` | `false` | 리버스 프록시 신뢰 여부 (`true`/`false`/`1`/`0`) |
-| **재난문자 API** | `SAFETYDATA_API_KEY` *(별칭: `SAFETY_DATA_API_KEY`)* | 없음 *(선택)* | 재난안전데이터 공유 플랫폼 인증키. `SAFETYDATA_API_KEY` 우선, 미설정 시 `SAFETY_DATA_API_KEY` 폴백. 미설정·무캐시 상태에서는 `/v1/alerts*`가 `503` 반환 |
-| **재난문자 API** | `SAFETYDATA_BASE_URL` | `https://www.safetydata.go.kr/V2/api/DSSP-IF-00247` | 재난문자 외부 API 엔드포인트 URL (`http://` 또는 `https://`) |
-| **재난문자 API** | `SAFETYDATA_SYNC_INTERVAL_MS` | `180000` | 백그라운드 재난문자 동기화 주기(ms, `0~86400000`, `0`이면 주기 동기화 비활성) |
-| **재난문자 API** | `SAFETYDATA_TIMEOUT_MS` | `20000` | 외부 재난문자 API 요청 타임아웃(ms, `500~60000`) |
-| **FCM 수신기** | `DIDIMDOL_RECEIVER_ENABLED` | `true` | 안전디딤돌 실시간 FCM 수신기 활성화 여부 (`true`/`false`/`1`/`0`) |
-| **FCM 수신기** | `DIDIMDOL_CREDENTIALS_FILE` | 없음 *(선택)* | PostgreSQL에 자격 증명이 없을 때 초기 시드로 적재할 FCM 자격 증명 JSON 파일 경로 |
-| **FCM 수신기** | `DIDIMDOL_PERSISTENT_IDS_FILE` | 없음 *(선택)* | 초기 시드 시 중복 발송 방지를 위해 함께 적재할 `persistentIds` JSON 파일 경로 |
-| **APNs** | `APNS_TEAM_ID`, `APNS_KEY_ID`, `APNS_TOPIC`, `APNS_PRIVATE_KEY_PATH` | 없음 *(선택)* | Apple APNs JWT 인증 정보. 4개 모두 설정하거나 모두 생략해야 하며, 생략 시 APNs 발송 비활성 상태로 기동 |
-| **APNs** | `APNS_ENVIRONMENT` | `production` | 기본 APNs 환경 (`production` 또는 `sandbox`) |
-| **APNs** | `TEST_PUSH_API_KEY` | 없음 *(선택)* | `POST /v1/devices/test` 호출용 Bearer 토큰 (설정 시 최소 32자 이상) |
+| 구분             | 변수명                                                               | 기본값                                                                       | 설명                                                                                                                                                    |
+| :--------------- | :------------------------------------------------------------------- | :--------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **서버/DB**      | `HOST`                                                               | `0.0.0.0`                                                                    | 바인딩 호스트                                                                                                                                           |
+| **서버/DB**      | `PORT`                                                               | `3000`                                                                       | 리슨 포트 (`1~65535`)                                                                                                                                   |
+| **서버/DB**      | `DATABASE_URL`                                                       | `postgresql://postgres:postgres@localhost:5432/disaster_alert?schema=public` | PostgreSQL 연결 URL (`postgresql://` 또는 `postgres://`)                                                                                                |
+| **서버/DB**      | `TRUST_PROXY`                                                        | `false`                                                                      | 리버스 프록시 신뢰 여부 (`true`/`false`/`1`/`0`)                                                                                                        |
+| **재난문자 API** | `SAFETYDATA_API_KEY` _(별칭: `SAFETY_DATA_API_KEY`)_                 | 없음 _(선택)_                                                                | 재난안전데이터 공유 플랫폼 인증키. `SAFETYDATA_API_KEY` 우선, 미설정 시 `SAFETY_DATA_API_KEY` 폴백. 미설정·무캐시 상태에서는 `/v1/alerts*`가 `503` 반환 |
+| **재난문자 API** | `SAFETYDATA_BASE_URL`                                                | `https://www.safetydata.go.kr/V2/api/DSSP-IF-00247`                          | 재난문자 외부 API 엔드포인트 URL (`http://` 또는 `https://`)                                                                                            |
+| **재난문자 API** | `SAFETYDATA_SYNC_INTERVAL_MS`                                        | `180000`                                                                     | 백그라운드 재난문자 동기화 주기(ms, `0~86400000`, `0`이면 주기 동기화 비활성)                                                                           |
+| **재난문자 API** | `SAFETYDATA_TIMEOUT_MS`                                              | `20000`                                                                      | 외부 재난문자 API 요청 타임아웃(ms, `500~60000`)                                                                                                        |
+| **FCM 수신기**   | `DIDIMDOL_RECEIVER_ENABLED`                                          | `true`                                                                       | 안전디딤돌 실시간 FCM 수신기 활성화 여부 (`true`/`false`/`1`/`0`)                                                                                       |
+| **FCM 수신기**   | `DIDIMDOL_CREDENTIALS_FILE`                                          | 없음 _(선택)_                                                                | PostgreSQL에 자격 증명이 없을 때 초기 시드로 적재할 FCM 자격 증명 JSON 파일 경로                                                                        |
+| **FCM 수신기**   | `DIDIMDOL_PERSISTENT_IDS_FILE`                                       | 없음 _(선택)_                                                                | 초기 시드 시 중복 발송 방지를 위해 함께 적재할 `persistentIds` JSON 파일 경로                                                                           |
+| **APNs**         | `APNS_TEAM_ID`, `APNS_KEY_ID`, `APNS_TOPIC`, `APNS_PRIVATE_KEY_PATH` | 없음 _(선택)_                                                                | Apple APNs JWT 인증 정보. 4개 모두 설정하거나 모두 생략해야 하며, 생략 시 APNs 발송 비활성 상태로 기동                                                  |
+| **APNs**         | `APNS_ENVIRONMENT`                                                   | `production`                                                                 | 기본 APNs 환경 (`production` 또는 `sandbox`)                                                                                                            |
+| **APNs**         | `TEST_PUSH_API_KEY`                                                  | 없음 _(선택)_                                                                | `POST /v1/devices/test` 호출용 Bearer 토큰 (설정 시 최소 32자 이상)                                                                                     |
 
 ## 주요 명령어
 
@@ -135,12 +135,12 @@ TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/disaster_alert?s
 
 ## 제공 API 요약
 
-| 메서드 & 경로 | 설명 | 주요 파라미터 / 제한 및 인증 |
-| :--- | :--- | :--- |
-| `GET /v1/alerts` *(별칭: `/api/alerts`)* | 최근 재난문자 목록 조회 (`200 OK`, `syncedAt` 및 전체 건수 포함) | 쿼리: `limit`(1~500, 기본 100), `offset`(0~50000), `region`, `regionCode`(5/10자리), `category`(쉼표 구분 가능), `severity`, `refresh`(`true`/`false`) · 인증 없음 · IP당 분당 120회 (`/v1/alerts*` 합산) |
-| `GET /v1/alerts/search` *(별칭: `/api/alerts/search`)* | 지나간 재난문자 다조건 검색 (`200 OK`) | 쿼리: `startDate`, `endDate`(`YYYY-MM-DD`), `region`, `regionCode`, `category`, `severity`, `keyword`(또는 `q`), `limit`, `offset` · 인증 없음 · IP당 분당 120회 (`/v1/alerts*` 합산) |
-| `GET /v1/alerts/:id` *(별칭: `/api/alerts/:id`)* | 재난문자 단건 상세 조회 (`200 OK`, 미존재 시 `404 Not Found`) | 경로: `id`(1~64자) · 인증 없음 · IP당 분당 120회 (`/v1/alerts*` 합산) |
-| `PUT /v1/devices` | APNs 디바이스 등록 또는 필터 설정(지역·포함/제외 키워드·위급재난 예외 등) 갱신 (`204 No Content`) | 본문 최대 8KB · IP당 분당 60회 (`DELETE`와 합산) |
-| `DELETE /v1/devices` | APNs 디바이스 등록 해제 (`204 No Content`, 멱등) | 본문 최대 8KB · IP당 분당 60회 (`PUT`과 합산) |
-| `POST /v1/devices/test` | 등록된 특정 디바이스로 APNs 연결 확인 테스트 발송 | `Bearer <TEST_PUSH_API_KEY>` · 본문 최대 8KB · IP당 분당 10회 |
-| `GET /health` | 서버, PostgreSQL(Prisma), 안전디딤돌 FCM 수신기 준비 상태 확인 (`200 OK` / DB 장애·수신기 연결 중 `503`) | 인증 없음 |
+| 메서드 & 경로                                          | 설명                                                                                                     | 주요 파라미터 / 제한 및 인증                                                                                                                                                                              |
+| :----------------------------------------------------- | :------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/alerts` _(별칭: `/api/alerts`)_               | 최근 재난문자 목록 조회 (`200 OK`, `syncedAt` 및 전체 건수 포함)                                         | 쿼리: `limit`(1~500, 기본 100), `offset`(0~50000), `region`, `regionCode`(5/10자리), `category`(쉼표 구분 가능), `severity`, `refresh`(`true`/`false`) · 인증 없음 · IP당 분당 120회 (`/v1/alerts*` 합산) |
+| `GET /v1/alerts/search` _(별칭: `/api/alerts/search`)_ | 지나간 재난문자 다조건 검색 (`200 OK`)                                                                   | 쿼리: `startDate`, `endDate`(`YYYY-MM-DD`), `region`, `regionCode`, `category`, `severity`, `keyword`(또는 `q`), `limit`, `offset` · 인증 없음 · IP당 분당 120회 (`/v1/alerts*` 합산)                     |
+| `GET /v1/alerts/:id` _(별칭: `/api/alerts/:id`)_       | 재난문자 단건 상세 조회 (`200 OK`, 미존재 시 `404 Not Found`)                                            | 경로: `id`(1~64자) · 인증 없음 · IP당 분당 120회 (`/v1/alerts*` 합산)                                                                                                                                     |
+| `PUT /v1/devices`                                      | APNs 디바이스 등록 또는 필터 설정(지역·포함/제외 키워드·위급재난 예외 등) 갱신 (`204 No Content`)        | 본문 최대 8KB · IP당 분당 60회 (`DELETE`와 합산)                                                                                                                                                          |
+| `DELETE /v1/devices`                                   | APNs 디바이스 등록 해제 (`204 No Content`, 멱등)                                                         | 본문 최대 8KB · IP당 분당 60회 (`PUT`과 합산)                                                                                                                                                             |
+| `POST /v1/devices/test`                                | 등록된 특정 디바이스로 APNs 연결 확인 테스트 발송                                                        | `Bearer <TEST_PUSH_API_KEY>` · 본문 최대 8KB · IP당 분당 10회                                                                                                                                             |
+| `GET /health`                                          | 서버, PostgreSQL(Prisma), 안전디딤돌 FCM 수신기 준비 상태 확인 (`200 OK` / DB 장애·수신기 연결 중 `503`) | 인증 없음                                                                                                                                                                                                 |
