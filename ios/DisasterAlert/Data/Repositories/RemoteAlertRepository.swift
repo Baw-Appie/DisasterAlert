@@ -89,6 +89,15 @@ public struct RemoteAlertRepository: AlertRepositoryProtocol {
         return responseDTO.toDomainPage()
     }
 
+    public func fetchAlertDetail(id: String) async throws -> DisasterAlert? {
+        do {
+            let responseDTO: SingleAlertResponseDTO = try await apiClient.getJSON(path: "/api/alerts/\(id)")
+            return responseDTO.alert.toDomainModel()
+        } catch AlertRepositoryError.serverError(statusCode: 404) {
+            return nil
+        }
+    }
+
     private static func pagingQueryItems(limit: Int, offset: Int) -> [URLQueryItem] {
         [
             URLQueryItem(name: "limit", value: String(AlertPageSize.clampedLimit(limit))),

@@ -1,9 +1,16 @@
 import SwiftUI
 
+/// 상세 화면 상단에 표시하는 데이터 출처 안내(푸시 알림으로 연 경우에만 사용).
+struct AlertDetailSourceNotice: Equatable {
+    let message: String
+    let isLoading: Bool
+}
+
 struct AlertDetailView: View {
     let alert: DisasterAlert
     var matchedRegions: [SubscribedRegion] = []
     var matchedKeywords: [IncludeKeyword] = []
+    var sourceNotice: AlertDetailSourceNotice?
 
     private var hasMatchBadges: Bool {
         !matchedRegions.isEmpty || !matchedKeywords.isEmpty
@@ -11,6 +18,12 @@ struct AlertDetailView: View {
 
     var body: some View {
         List {
+            if let sourceNotice {
+                Section {
+                    sourceNoticeRow(sourceNotice)
+                }
+            }
+
             Section("알림 내용") {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 8) {
@@ -86,5 +99,23 @@ struct AlertDetailView: View {
         }
         .navigationTitle("안전 알림 상세")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func sourceNoticeRow(_ notice: AlertDetailSourceNotice) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            if notice.isLoading {
+                ProgressView()
+                    .controlSize(.small)
+            } else {
+                Image(systemName: "info.circle")
+                    .foregroundStyle(.secondary)
+            }
+            Text(notice.message)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("alertDetailSourceNotice")
     }
 }
