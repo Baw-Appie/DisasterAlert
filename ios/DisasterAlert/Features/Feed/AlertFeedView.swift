@@ -5,7 +5,10 @@ struct AlertFeedView: View {
     var pushNotificationManager: PushNotificationManager
     @State private var viewModel: AlertFeedViewModel
     @State private var isShowingSettings = false
+    @State private var navigationPath = NavigationPath()
+    private let alertRepository: AlertRepositoryProtocol
     private let regionCatalogProvider: RegionCatalogProviding
+    private let deepLinkRouter: AlertDeepLinkRouter
 
     init(
         settingsStore: SettingsStore,
@@ -13,6 +16,7 @@ struct AlertFeedView: View {
         alertRepository: AlertRepositoryProtocol,
         regionCatalogProvider: RegionCatalogProviding,
         feedCache: any AlertFeedCacheProtocol = InMemoryAlertFeedCache(),
+        deepLinkRouter: AlertDeepLinkRouter,
         initialSelectedRegionCode: String? = nil
     ) {
         self.settingsStore = settingsStore
@@ -23,7 +27,9 @@ struct AlertFeedView: View {
         )
         initialViewModel.selectedRegionCode = initialSelectedRegionCode
         self._viewModel = State(initialValue: initialViewModel)
+        self.alertRepository = alertRepository
         self.regionCatalogProvider = regionCatalogProvider
+        self.deepLinkRouter = deepLinkRouter
     }
 
     var body: some View {
@@ -31,7 +37,7 @@ struct AlertFeedView: View {
         let filteredList = viewModel.filteredAlerts(using: rule)
         let currentState = viewModel.viewState(for: filteredList, rule: rule)
 
-        NavigationStack {
+        NavigationStack(path: $navigationPath) {
             Group {
                 if currentState == .loaded {
                     alertListContent(filteredList)
@@ -75,11 +81,20 @@ struct AlertFeedView: View {
             .onChange(of: rule.subscribedRegions) { _, _ in
                 viewModel.syncSelectedRegionIfNeeded(with: settingsStore.rule)
             }
+            .navigationDestination(for: AlertDeepLinkRequest.self) { request in
+                pushAlertDetail(for: request, rule: rule)
+            }
             .task {
                 if viewModel.needsInitialLoad {
                     await viewModel.loadAlerts()
                 }
             }
+        }
+        .onChange(of: deepLinkRouter.pendingRequest, initial: true) {
+            openPendingPushAlertIfNeeded()
+        }
+        .onAppear {
+            openPendingPushAlertIfNeeded()
         }
     }
 
@@ -253,5 +268,33 @@ struct AlertFeedView: View {
         }
         let totalText = viewModel.pagination.totalCount.formatted()
         return "불러온 최근 알림 \(loadedText) / \(totalText)건 (필터 적용 전)"
+    }
+}
+
+// MARK: - 푸시 알림 딥링크
+
+private extension AlertFeedView {
+    /// 푸시 알림 탭 요청이 있으면 기존 화면 스택을 정리하고 해당 재난문자 상세를 연 뒤 피드를 새로고침한다.
+    func openPendingPushAlertIfNeeded() {
+        guard let request = deepLinkRouter.consumePendingRequest() else {
+            return
+        }
+        isShowingSettings = false
+        var updatedPath = NavigationPath()
+        updatedPath.append(request)
+        navigationPath = updatedPath
+        Task {
+            await viewModel.loadAlerts(forceRefresh: true)
+        }
+    }
+
+    func pushAlertDetail(for request: AlertDeepLinkRequest, rule: AlertFilterRule) -> some View {
+        PushAlertDetailView(
+            request: request,
+            alertRepository: alertRepository,
+            regionCatalogProvider: regionCatalogProvider,
+            matchedRegions: { viewModel.matchedRegions(for: $0, using: rule) },
+            matchedKeywords: { viewModel.matchedKeywords(for: $0, using: rule) }
+        )
     }
 }

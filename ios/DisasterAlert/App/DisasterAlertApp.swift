@@ -69,7 +69,8 @@ struct DisasterAlertApp: App {
             pushNotificationManager: pushNotificationManager,
             alertRepository: alertRepository,
             regionCatalogProvider: regionCatalogRepository,
-            feedCache: feedCache
+            feedCache: feedCache,
+            deepLinkRouter: appDelegate.deepLinkRouter
         )
         .task {
             appDelegate.attach(manager: pushNotificationManager)

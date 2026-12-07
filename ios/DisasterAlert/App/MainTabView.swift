@@ -13,6 +13,7 @@ struct MainTabView: View {
     let alertRepository: AlertRepositoryProtocol
     let regionCatalogProvider: RegionCatalogProviding
     var feedCache: any AlertFeedCacheProtocol = FileAlertFeedCache()
+    let deepLinkRouter: AlertDeepLinkRouter
 
     @State private var selectedTab: AppTab = .feed
 
@@ -23,7 +24,8 @@ struct MainTabView: View {
                 pushNotificationManager: pushNotificationManager,
                 alertRepository: alertRepository,
                 regionCatalogProvider: regionCatalogProvider,
-                feedCache: feedCache
+                feedCache: feedCache,
+                deepLinkRouter: deepLinkRouter
             )
             .tabItem {
                 Label("맞춤 알림", systemImage: "bell.badge")
@@ -63,6 +65,11 @@ struct MainTabView: View {
                 Label("설정", systemImage: "gearshape")
             }
             .tag(AppTab.settings)
+        }
+        .onChange(of: deepLinkRouter.latestRequestID, initial: true) { _, requestID in
+            // 푸시 알림을 탭하면 어느 탭에 있든 맞춤 알림 탭으로 전환한다. 상세 이동은 맞춤 알림 탭이 처리한다.
+            guard requestID != nil else { return }
+            selectedTab = .feed
         }
     }
 }
