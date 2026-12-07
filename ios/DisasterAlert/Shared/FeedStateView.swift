@@ -11,12 +11,14 @@ enum FeedViewState: Equatable {
 enum EmptyFeedReason: Equatable {
     case alertsMuted
     case noMatchingAlerts
+    case noAlertsForSelectedRegion(regionLabel: String)
 }
 
 struct FeedStateView: View {
     let state: FeedViewState
     let onRetry: () -> Void
     let onOpenSettings: () -> Void
+    var onResetSelectedRegion: (() -> Void)?
 
     var body: some View {
         switch state {
@@ -28,27 +30,7 @@ struct FeedStateView: View {
             EmptyView()
 
         case .empty(let reason):
-            switch reason {
-            case .alertsMuted:
-                ContentUnavailableView {
-                    Label("재난알림받기가 꺼져 있습니다", systemImage: "bell.slash")
-                } description: {
-                    Text("설정에서 '재난알림받기'를 켜면 선택한 지역과 키워드 조건에 맞는 알림을 확인할 수 있습니다.")
-                } actions: {
-                    Button("설정 열기", action: onOpenSettings)
-                        .buttonStyle(.borderedProminent)
-                }
-
-            case .noMatchingAlerts:
-                ContentUnavailableView {
-                    Label("조건에 맞는 안전 알림이 없습니다", systemImage: "tray")
-                } description: {
-                    Text("설정한 알림 지역 또는 키워드 필터에 해당하는 안전 알림 기록이 없습니다.")
-                } actions: {
-                    Button("필터 설정 변경", action: onOpenSettings)
-                        .buttonStyle(.bordered)
-                }
-            }
+            emptyStateContent(for: reason)
 
         case .permissionDenied:
             ContentUnavailableView {
@@ -68,6 +50,47 @@ struct FeedStateView: View {
             } actions: {
                 Button("다시 시도", action: onRetry)
                     .buttonStyle(.borderedProminent)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func emptyStateContent(for reason: EmptyFeedReason) -> some View {
+        switch reason {
+        case .alertsMuted:
+            ContentUnavailableView {
+                Label("재난알림받기가 꺼져 있습니다", systemImage: "bell.slash")
+            } description: {
+                Text("설정에서 '재난알림받기'를 켜면 선택한 지역과 키워드 조건에 맞는 알림을 확인할 수 있습니다.")
+            } actions: {
+                Button("설정 열기", action: onOpenSettings)
+                    .buttonStyle(.borderedProminent)
+            }
+
+        case .noMatchingAlerts:
+            ContentUnavailableView {
+                Label("조건에 맞는 안전 알림이 없습니다", systemImage: "tray")
+            } description: {
+                Text("설정한 알림 지역 또는 키워드 필터에 해당하는 안전 알림 기록이 없습니다.")
+            } actions: {
+                Button("필터 설정 변경", action: onOpenSettings)
+                    .buttonStyle(.bordered)
+            }
+
+        case .noAlertsForSelectedRegion(let regionLabel):
+            ContentUnavailableView {
+                Label("\(regionLabel) 생활권 알림이 없습니다", systemImage: "mappin.slash")
+            } description: {
+                Text("선택한 생활권에 발령된 최근 안전 알림이 없습니다. 상단에서 '전체' 또는 다른 생활권을 선택해보세요.")
+            } actions: {
+                HStack(spacing: 12) {
+                    if let onResetSelectedRegion {
+                        Button("전체 보기", action: onResetSelectedRegion)
+                            .buttonStyle(.borderedProminent)
+                    }
+                    Button("필터 설정 변경", action: onOpenSettings)
+                        .buttonStyle(.bordered)
+                }
             }
         }
     }

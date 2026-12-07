@@ -12,22 +12,24 @@ struct AlertFeedView: View {
         pushNotificationManager: PushNotificationManager,
         alertRepository: AlertRepositoryProtocol,
         regionCatalogProvider: RegionCatalogProviding,
-        feedCache: any AlertFeedCacheProtocol = InMemoryAlertFeedCache()
+        feedCache: any AlertFeedCacheProtocol = InMemoryAlertFeedCache(),
+        initialSelectedRegionCode: String? = nil
     ) {
         self.settingsStore = settingsStore
         self.pushNotificationManager = pushNotificationManager
-        self._viewModel = State(
-            initialValue: AlertFeedViewModel(
-                alertRepository: alertRepository,
-                feedCache: feedCache
-            )
+        let initialViewModel = AlertFeedViewModel(
+            alertRepository: alertRepository,
+            feedCache: feedCache
         )
+        initialViewModel.selectedRegionCode = initialSelectedRegionCode
+        self._viewModel = State(initialValue: initialViewModel)
         self.regionCatalogProvider = regionCatalogProvider
     }
 
     var body: some View {
-        let filteredList = viewModel.filteredAlerts(using: settingsStore.rule)
-        let currentState = viewModel.viewState(for: filteredList, rule: settingsStore.rule)
+        let rule = settingsStore.rule
+        let filteredList = viewModel.filteredAlerts(using: rule)
+        let currentState = viewModel.viewState(for: filteredList, rule: rule)
 
         NavigationStack {
             Group {
@@ -35,6 +37,14 @@ struct AlertFeedView: View {
                     alertListContent(filteredList)
                 } else {
                     nonListStateContent(for: currentState)
+                }
+            }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if shouldShowRegionFilterBar {
+                    FeedRegionFilterBar(
+                        subscribedRegions: rule.subscribedRegions,
+                        selectedRegionCode: $viewModel.selectedRegionCode
+                    )
                 }
             }
             .navigationTitle("안전 알림 기록")
@@ -56,7 +66,14 @@ struct AlertFeedView: View {
                 )
             }
             .navigationDestination(for: DisasterAlert.self) { selectedAlert in
-                AlertDetailView(alert: selectedAlert)
+                AlertDetailView(
+                    alert: selectedAlert,
+                    matchedRegions: viewModel.matchedRegions(for: selectedAlert, using: rule),
+                    matchedKeywords: viewModel.matchedKeywords(for: selectedAlert, using: rule)
+                )
+            }
+            .onChange(of: rule.subscribedRegions) { _, _ in
+                viewModel.syncSelectedRegionIfNeeded(with: settingsStore.rule)
             }
             .task {
                 if viewModel.needsInitialLoad {
@@ -64,6 +81,14 @@ struct AlertFeedView: View {
                 }
             }
         }
+    }
+
+    private var shouldShowRegionFilterBar: Bool {
+        let rule = settingsStore.rule
+        guard rule.isAlertEnabled, !rule.subscribedRegions.isEmpty else {
+            return false
+        }
+        return viewModel.pagination.hasLoadedFirstPage || viewModel.isShowingOfflineCache
     }
 
     @ViewBuilder
@@ -90,6 +115,9 @@ struct AlertFeedView: View {
                 onRetry: retryLoadingAlerts,
                 onOpenSettings: {
                     isShowingSettings = true
+                },
+                onResetSelectedRegion: {
+                    viewModel.selectedRegionCode = nil
                 }
             )
         }
@@ -120,7 +148,7 @@ struct AlertFeedView: View {
                 filterSummaryRow(count: alerts.count)
             }
 
-            Section("최근 알림 (\(alerts.count.formatted())건)") {
+            Section(alertListSectionTitle(count: alerts.count)) {
                 if alerts.isEmpty {
                     unmatchedLoadedPagesRow
                 }
@@ -129,6 +157,10 @@ struct AlertFeedView: View {
                     NavigationLink(value: alert) {
                         AlertRowView(
                             alert: alert,
+                            matchedRegions: viewModel.matchedRegions(
+                                for: alert,
+                                using: settingsStore.rule
+                            ),
                             matchedKeywords: viewModel.matchedKeywords(
                                 for: alert,
                                 using: settingsStore.rule
@@ -172,6 +204,20 @@ struct AlertFeedView: View {
         .padding(.vertical, 4)
     }
 
+    private func alertListSectionTitle(count: Int) -> String {
+        if let selectedRegion = viewModel.resolvedSelectedRegion(in: settingsStore.rule) {
+            return "\(selectedRegion.lifestyleLabel) 알림 (\(count.formatted())건)"
+        }
+        return "최근 알림 (\(count.formatted())건)"
+    }
+
+    private var activeRegionSummaryText: String {
+        if let selectedRegion = viewModel.resolvedSelectedRegion(in: settingsStore.rule) {
+            return selectedRegion.summaryDisplayName
+        }
+        return settingsStore.regionSummaryText
+    }
+
     private func filterSummaryRow(count: Int) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
@@ -184,7 +230,7 @@ struct AlertFeedView: View {
             }
 
             Text(
-                "지역: \(settingsStore.regionSummaryText) · " +
+                "지역: \(activeRegionSummaryText) · " +
                 "키워드: \(settingsStore.rule.keywordFilterMode.shortSummary) · " +
                 "긴급알림: \(settingsStore.rule.isEmergencyOverrideEnabled ? "켜짐" : "꺼짐")"
             )

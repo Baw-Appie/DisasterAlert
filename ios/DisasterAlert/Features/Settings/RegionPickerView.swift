@@ -90,16 +90,17 @@ struct DistrictSelectionView: View {
     @Bindable var settingsStore: SettingsStore
     let onRegionSelected: () -> Void
     @State private var searchText = ""
+    @State private var pendingRegion: SubscribedRegion?
 
     var body: some View {
         List {
             Section("광역 단위 선택") {
                 let isSubscribed = settingsStore.isRegionSubscribed(code: province.code)
                 Button {
-                    settingsStore.addRegion(
-                        SubscribedRegion(code: province.code, provinceName: province.name)
+                    pendingRegion = SubscribedRegion(
+                        code: province.code,
+                        provinceName: province.name
                     )
-                    onRegionSelected()
                 } label: {
                     HStack {
                         Text("\(province.name) 전체")
@@ -139,6 +140,15 @@ struct DistrictSelectionView: View {
         .navigationTitle(province.name)
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $searchText, prompt: "시·군·구 검색")
+        .sheet(item: $pendingRegion) { candidateRegion in
+            RegionAliasEditorSheet(
+                region: candidateRegion,
+                mode: .add
+            ) { configuredRegion in
+                settingsStore.addRegion(configuredRegion)
+                onRegionSelected()
+            }
+        }
     }
 
     private var filteredDistricts: [DistrictNode] {
@@ -156,20 +166,18 @@ struct NeighborhoodSelectionView: View {
     @Bindable var settingsStore: SettingsStore
     let onRegionSelected: () -> Void
     @State private var searchText = ""
+    @State private var pendingRegion: SubscribedRegion?
 
     var body: some View {
         List {
             Section("시·군·구 단위 선택") {
                 let isDistrictSubscribed = settingsStore.isRegionSubscribed(code: district.code)
                 Button {
-                    settingsStore.addRegion(
-                        SubscribedRegion(
-                            code: district.code,
-                            provinceName: province.name,
-                            districtName: district.name
-                        )
+                    pendingRegion = SubscribedRegion(
+                        code: district.code,
+                        provinceName: province.name,
+                        districtName: district.name
                     )
-                    onRegionSelected()
                 } label: {
                     HStack {
                         Text("\(province.name) \(district.name) 전체")
@@ -189,15 +197,12 @@ struct NeighborhoodSelectionView: View {
                 ForEach(filteredNeighborhoods) { neighborhood in
                     let isSubscribed = settingsStore.isRegionSubscribed(code: neighborhood.code)
                     Button {
-                        settingsStore.addRegion(
-                            SubscribedRegion(
-                                code: neighborhood.code,
-                                provinceName: province.name,
-                                districtName: district.name,
-                                neighborhoodName: neighborhood.name
-                            )
+                        pendingRegion = SubscribedRegion(
+                            code: neighborhood.code,
+                            provinceName: province.name,
+                            districtName: district.name,
+                            neighborhoodName: neighborhood.name
                         )
-                        onRegionSelected()
                     } label: {
                         HStack {
                             Text(neighborhood.name)
@@ -217,6 +222,15 @@ struct NeighborhoodSelectionView: View {
         .navigationTitle(district.name)
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $searchText, prompt: "읍·면·동 검색")
+        .sheet(item: $pendingRegion) { candidateRegion in
+            RegionAliasEditorSheet(
+                region: candidateRegion,
+                mode: .add
+            ) { configuredRegion in
+                settingsStore.addRegion(configuredRegion)
+                onRegionSelected()
+            }
+        }
     }
 
     private var filteredNeighborhoods: [NeighborhoodNode] {

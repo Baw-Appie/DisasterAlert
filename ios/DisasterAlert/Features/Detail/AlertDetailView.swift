@@ -2,6 +2,12 @@ import SwiftUI
 
 struct AlertDetailView: View {
     let alert: DisasterAlert
+    var matchedRegions: [SubscribedRegion] = []
+    var matchedKeywords: [IncludeKeyword] = []
+
+    private var hasMatchBadges: Bool {
+        !matchedRegions.isEmpty || !matchedKeywords.isEmpty
+    }
 
     var body: some View {
         List {
@@ -13,12 +19,35 @@ struct AlertDetailView: View {
                         Spacer()
                     }
 
+                    if hasMatchBadges {
+                        AlertMatchBadgesRow(
+                            matchedRegions: matchedRegions,
+                            matchedKeywords: matchedKeywords,
+                            maxVisibleRegions: nil,
+                            maxVisibleKeywords: nil
+                        )
+                    }
+
                     Text(alert.message)
                         .font(.body)
                         .lineSpacing(4)
                         .textSelection(.enabled)
                 }
                 .padding(.vertical, 4)
+            }
+
+            if !matchedRegions.isEmpty {
+                Section("내 생활권 매칭 (\(matchedRegions.count)곳)") {
+                    ForEach(matchedRegions) { region in
+                        HStack(spacing: 10) {
+                            SubscribedRegionBadge(region: region)
+                            Text(region.displayName)
+                                .font(.subheadline)
+                                .foregroundStyle(.primary)
+                            Spacer()
+                        }
+                    }
+                }
             }
 
             Section("수신 지역 (\(alert.targetRegions.count)곳)") {

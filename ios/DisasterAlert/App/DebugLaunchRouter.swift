@@ -2,8 +2,11 @@
 import SwiftUI
 
 enum DebugLaunchRoute: String {
+    case feed
     case detail
     case settings
+    case subscribedRegions
+    case aliasEditor
     case developerSettings
     case regionPicker
     case keywordFilter
@@ -24,6 +27,17 @@ enum DebugLaunchRoute: String {
         }
         return nil
     }
+
+    static var selectedRegionCodeArgument: String? {
+        for arg in ProcessInfo.processInfo.arguments {
+            let prefix = "chip="
+            if arg.hasPrefix(prefix) {
+                let code = String(arg.dropFirst(prefix.count))
+                return code.isEmpty ? nil : code
+            }
+        }
+        return nil
+    }
 }
 
 struct DebugLaunchRouteView: View {
@@ -33,10 +47,31 @@ struct DebugLaunchRouteView: View {
 
     var body: some View {
         switch route {
+        case .feed:
+            AlertFeedView(
+                settingsStore: makeSampleSettingsStore(developerModeEnabled: false),
+                pushNotificationManager: makeSamplePushManager(),
+                alertRepository: SampleAlertRepository(),
+                regionCatalogProvider: regionCatalogProvider,
+                initialSelectedRegionCode: DebugLaunchRoute.selectedRegionCodeArgument
+            )
+
         case .detail:
             NavigationStack {
+                let sampleStore = makeSampleSettingsStore()
+                let filterService = AlertFilterService()
                 if let sampleAlert = SampleAlertRepository.sampleAlerts.first {
-                    AlertDetailView(alert: sampleAlert)
+                    AlertDetailView(
+                        alert: sampleAlert,
+                        matchedRegions: filterService.matchedSubscribedRegions(
+                            for: sampleAlert,
+                            in: sampleStore.rule.subscribedRegions
+                        ),
+                        matchedKeywords: filterService.matchedIncludeKeywords(
+                            for: sampleAlert,
+                            in: sampleStore.rule.includeKeywords
+                        )
+                    )
                 }
             }
 
@@ -48,6 +83,27 @@ struct DebugLaunchRouteView: View {
                     regionCatalogProvider: regionCatalogProvider
                 )
             }
+
+        case .subscribedRegions:
+            NavigationStack {
+                SubscribedRegionsView(
+                    settingsStore: makeSampleSettingsStore(developerModeEnabled: false),
+                    regionCatalogProvider: regionCatalogProvider
+                )
+            }
+
+        case .aliasEditor:
+            RegionAliasEditorSheet(
+                region: SubscribedRegion(
+                    code: "3611025000",
+                    provinceName: "세종특별자치시",
+                    districtName: "세종시",
+                    neighborhoodName: "조치원읍",
+                    alias: "부모님 댁"
+                ),
+                mode: .add,
+                onConfirm: { _ in }
+            )
 
         case .developerSettings:
             NavigationStack {
@@ -113,13 +169,15 @@ struct DebugLaunchRouteView: View {
                     code: "1168010100",
                     provinceName: "서울특별시",
                     districtName: "강남구",
-                    neighborhoodName: "역삼동"
+                    neighborhoodName: "역삼동",
+                    alias: "우리 집"
                 ),
                 SubscribedRegion(
                     code: "3611025000",
                     provinceName: "세종특별자치시",
                     districtName: "세종시",
-                    neighborhoodName: "조치원읍"
+                    neighborhoodName: "조치원읍",
+                    alias: "부모님 댁"
                 )
             ],
             isEmergencyOverrideEnabled: true,

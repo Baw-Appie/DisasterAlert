@@ -5,6 +5,7 @@ import Observation
 @MainActor
 final class AlertFeedViewModel {
     var isLocationPermissionDenied = false
+    var selectedRegionCode: String?
     private(set) var offlineStatus: OfflineFeedStatus?
     private(set) var lastSyncedAt: Date?
 
@@ -83,8 +84,35 @@ final class AlertFeedViewModel {
         }
     }
 
+    func resolvedSelectedRegion(in rule: AlertFilterRule) -> SubscribedRegion? {
+        guard let selectedRegionCode else {
+            return nil
+        }
+        return rule.subscribedRegions.first { $0.code == selectedRegionCode }
+    }
+
+    func syncSelectedRegionIfNeeded(with rule: AlertFilterRule) {
+        if selectedRegionCode != nil, resolvedSelectedRegion(in: rule) == nil {
+            selectedRegionCode = nil
+        }
+    }
+
     func filteredAlerts(using rule: AlertFilterRule) -> [DisasterAlert] {
-        filterService.filterAlerts(allAlerts, using: rule)
+        filterService.filterAlerts(
+            allAlerts,
+            using: rule,
+            focusedRegionCode: selectedRegionCode
+        )
+    }
+
+    func matchedRegions(
+        for alert: DisasterAlert,
+        using rule: AlertFilterRule
+    ) -> [SubscribedRegion] {
+        filterService.matchedSubscribedRegions(
+            for: alert,
+            in: rule.subscribedRegions
+        )
     }
 
     func matchedKeywords(
@@ -116,7 +144,13 @@ final class AlertFeedViewModel {
             }
             // 불러온 페이지에는 맞춤 조건 일치 항목이 없지만 서버에 이전 알림이 남아 있으면
             // 목록 화면을 유지해 "더 보기"로 이어서 확인할 수 있게 한다.
-            return pagination.hasMore ? .loaded : .empty(reason: .noMatchingAlerts)
+            if pagination.hasMore {
+                return .loaded
+            }
+            if let selectedRegion = resolvedSelectedRegion(in: rule) {
+                return .empty(reason: .noAlertsForSelectedRegion(regionLabel: selectedRegion.lifestyleLabel))
+            }
+            return .empty(reason: .noMatchingAlerts)
         }
         return .loaded
     }
