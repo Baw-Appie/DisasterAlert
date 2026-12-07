@@ -32,6 +32,7 @@ struct MainTabView: View {
 
             NearbyAlertsView(
                 alertRepository: alertRepository,
+                subscribedRegions: settingsStore.rule.subscribedRegions,
                 onSwitchToSettingsTab: {
                     selectedTab = .settings
                 }
@@ -43,7 +44,8 @@ struct MainTabView: View {
 
             AlertSearchView(
                 alertRepository: alertRepository,
-                regionCatalogProvider: regionCatalogProvider
+                regionCatalogProvider: regionCatalogProvider,
+                subscribedRegions: settingsStore.rule.subscribedRegions
             )
             .tabItem {
                 Label("통합 검색", systemImage: "magnifyingglass")

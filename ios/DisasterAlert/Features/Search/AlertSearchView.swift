@@ -2,10 +2,13 @@ import SwiftUI
 
 struct AlertSearchView: View {
     @State private var viewModel: AlertSearchViewModel
+    let subscribedRegions: [SubscribedRegion]
+    private let filterService = AlertFilterService()
 
     init(
         alertRepository: AlertRepositoryProtocol,
-        regionCatalogProvider: RegionCatalogProviding
+        regionCatalogProvider: RegionCatalogProviding,
+        subscribedRegions: [SubscribedRegion] = []
     ) {
         self._viewModel = State(
             initialValue: AlertSearchViewModel(
@@ -13,6 +16,7 @@ struct AlertSearchView: View {
                 regionCatalogProvider: regionCatalogProvider
             )
         )
+        self.subscribedRegions = subscribedRegions
     }
 
     var body: some View {
@@ -45,7 +49,13 @@ struct AlertSearchView: View {
                 }
             }
             .navigationDestination(for: DisasterAlert.self) { selectedAlert in
-                AlertDetailView(alert: selectedAlert)
+                AlertDetailView(
+                    alert: selectedAlert,
+                    matchedRegions: filterService.matchedSubscribedRegions(
+                        for: selectedAlert,
+                        in: subscribedRegions
+                    )
+                )
             }
             .task {
                 if viewModel.needsInitialSearch {

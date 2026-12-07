@@ -40,9 +40,9 @@ public final class SettingsStore {
             return "전체 지역"
         }
         if rule.subscribedRegions.count == 1 {
-            return firstRegion.displayName
+            return firstRegion.summaryDisplayName
         }
-        return "\(firstRegion.displayName) 외 \(rule.subscribedRegions.count - 1)곳"
+        return "\(firstRegion.summaryDisplayName) 외 \(rule.subscribedRegions.count - 1)곳"
     }
 
     public func isRegionSubscribed(code: String) -> Bool {
@@ -54,6 +54,13 @@ public final class SettingsStore {
             return
         }
         rule.subscribedRegions.append(region)
+    }
+
+    public func updateRegionAlias(code: String, alias: String?) {
+        guard let index = rule.subscribedRegions.firstIndex(where: { $0.code == code }) else {
+            return
+        }
+        rule.subscribedRegions[index] = rule.subscribedRegions[index].updatingAlias(alias)
     }
 
     public func removeRegions(at offsets: IndexSet) {

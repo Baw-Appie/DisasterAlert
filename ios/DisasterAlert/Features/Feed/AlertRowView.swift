@@ -2,7 +2,12 @@ import SwiftUI
 
 struct AlertRowView: View {
     let alert: DisasterAlert
+    var matchedRegions: [SubscribedRegion] = []
     let matchedKeywords: [IncludeKeyword]
+
+    private var hasMatchBadges: Bool {
+        !matchedRegions.isEmpty || !matchedKeywords.isEmpty
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -12,17 +17,15 @@ struct AlertRowView: View {
                     severity: alert.severity,
                     isFilled: alert.severity.isRowHighlighted
                 )
-
-                if let firstKeyword = matchedKeywords.first {
-                    Text("#\(firstKeyword.value)")
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(.green)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.green.opacity(0.12), in: Capsule())
-                }
-
                 Spacer()
+            }
+
+            if hasMatchBadges {
+                AlertMatchBadgesRow(
+                    matchedRegions: matchedRegions,
+                    matchedKeywords: matchedKeywords,
+                    isOnHighlightedRow: alert.severity.isRowHighlighted
+                )
             }
 
             Text(alert.message)

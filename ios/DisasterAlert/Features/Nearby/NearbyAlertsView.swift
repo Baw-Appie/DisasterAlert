@@ -4,15 +4,19 @@ import UIKit
 struct NearbyAlertsView: View {
     @State private var locationManager = LocationManager()
     @State private var viewModel: NearbyAlertsViewModel
+    let subscribedRegions: [SubscribedRegion]
     let onSwitchToSettingsTab: () -> Void
+    private let filterService = AlertFilterService()
 
     init(
         alertRepository: AlertRepositoryProtocol,
+        subscribedRegions: [SubscribedRegion] = [],
         onSwitchToSettingsTab: @escaping () -> Void
     ) {
         self._viewModel = State(
             initialValue: NearbyAlertsViewModel(alertRepository: alertRepository)
         )
+        self.subscribedRegions = subscribedRegions
         self.onSwitchToSettingsTab = onSwitchToSettingsTab
     }
 
@@ -30,7 +34,13 @@ struct NearbyAlertsView: View {
                     }
                 }
                 .navigationDestination(for: DisasterAlert.self) { selectedAlert in
-                    AlertDetailView(alert: selectedAlert)
+                    AlertDetailView(
+                        alert: selectedAlert,
+                        matchedRegions: filterService.matchedSubscribedRegions(
+                            for: selectedAlert,
+                            in: subscribedRegions
+                        )
+                    )
                 }
                 .onChange(of: locationManager.currentLocation) { _, updatedLocation in
                     if let updatedLocation {

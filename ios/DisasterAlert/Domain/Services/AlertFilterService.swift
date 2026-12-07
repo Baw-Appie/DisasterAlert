@@ -5,11 +5,21 @@ public struct AlertFilterService: Sendable {
 
     public func filterAlerts(
         _ alerts: [DisasterAlert],
-        using rule: AlertFilterRule
+        using rule: AlertFilterRule,
+        focusedRegionCode: String? = nil
     ) -> [DisasterAlert] {
-        alerts
+        let baseFiltered = alerts
             .filter { shouldDisplayAlert($0, using: rule) }
             .sorted { $0.issuedAt > $1.issuedAt }
+
+        guard let focusedRegionCode,
+              let focusedRegion = rule.subscribedRegions.first(where: { $0.code == focusedRegionCode }) else {
+            return baseFiltered
+        }
+
+        return baseFiltered.filter { alert in
+            matchesSubscribedRegions(alert.targetRegions, subscribedRegions: [focusedRegion])
+        }
     }
 
     public func shouldDisplayAlert(
@@ -38,6 +48,25 @@ public struct AlertFilterService: Sendable {
         let searchableText = searchableContent(for: alert)
         return includeKeywords.filter { keyword in
             !keyword.value.isEmpty && searchableText.localizedCaseInsensitiveContains(keyword.value)
+        }
+    }
+
+    /// 재난문자의 수신 지역과 실제로 겹치는 사용자의 관심 지역(생활권) 목록을 등록 순서대로 반환한다.
+    public func matchedSubscribedRegions(
+        for alert: DisasterAlert,
+        in subscribedRegions: [SubscribedRegion]
+    ) -> [SubscribedRegion] {
+        guard !subscribedRegions.isEmpty else {
+            return []
+        }
+        guard !alert.targetRegions.isEmpty else {
+            return subscribedRegions
+        }
+
+        return subscribedRegions.filter { subscribed in
+            alert.targetRegions.contains { target in
+                regionsOverlap(target: target, subscribed: subscribed)
+            }
         }
     }
 
