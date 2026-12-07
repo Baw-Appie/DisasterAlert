@@ -29,7 +29,12 @@
 | :--- | :--- | :--- | :--- | :--- |
 | `2026-11-25` | 프로젝트 초기 규칙 설계 | 코딩 에이전트 | 과제 공지·필수 진행항목과 팀 undefined의 기술 스택(SwiftUI, SwiftLint, Node.js, 재난안전데이터 공유 플랫폼)·필터 정책을 결합해 초기 문서 체계 구축 | 초기 협업 표준 및 ADR 정립 시간 단축 |
 | `2026-11-26` | 기본 SwiftUI 클라이언트 UI 및 법정동 계층 구축 | 코딩 에이전트 + iOS Simulator 검증 | `AGENTS.md`·`CODE_CONVENTION.md` 기준으로 안전 알림 기록·상세·설정(시·도→시·군·구→읍·면·동, 포함 우선 키워드 필터, 긴급알림 예외) 구현 및 시뮬레이터 단위 테스트 실행 | 표준 도메인 분리 구조 및 16개 시·도 법정동 데이터 정합성 확보 |
-| `2026-12-02` | 재난안전데이터(`DSSP-IF-00247`) Node.js API 및 iOS 클라이언트 실데이터 연동 | 코딩 에이전트 + 실시간 API 검증 + iOS Simulator 검증 | 실제 `safetydata.go.kr`(`dataSn=228`) 응답을 대조해 오름차순 페이징·발송기관 후위 표기·일반구 상위 시 매핑 규칙을 도출하고 Fastify 조회/검색 API 및 SwiftUI 피드·주변·통합검색 탭을 연동 | 공공 API 실데이터 정합성 확보 및 서버·iOS 통합 테스트 자동화 |
+| `2026-12-02` | 재난안전데이터(`DSSP-IF-00247`) Node.js API 및 iOS 클라이언트 실데이터 연동 (`#13`) | 코딩 에이전트 + 실시간 API 검증 + iOS Simulator 검증 | 실제 `safetydata.go.kr`(`dataSn=228`) 응답을 대조해 오름차순 페이징·발송기관 후위 표기·일반구 상위 시 매핑 규칙을 도출하고 Fastify 조회/검색 API 및 SwiftUI 피드·주변·통합검색 탭을 연동 | 공공 API 실데이터 정합성 확보 및 서버·iOS 통합 테스트 자동화 |
+| `2026-12-02` | 재난문자 목록 offset 페이지네이션 및 좁은 화면 레이아웃 개선 (`#15`) | 코딩 에이전트 + 상호 코드 리뷰 + iOS Simulator 시각 검토 | 공통 `AlertPaginationController` 설계 및 코드 리뷰·시뮬레이터 검증으로 Task 취소 오탐, 요청 경합, 좁은 화면·큰 글자 헤더 깨짐을 단계적으로 교정 | 3개 탭(맞춤·주변·검색) 일관된 페이징 UX 및 경합 방지 단위 테스트 확보 |
+| `2026-12-03` | 맞춤 알림 피드 로컬 캐싱 및 오프라인 보기 배너 (`#17`) | 코딩 에이전트 + 단위 테스트 (`AlertFeedCacheTests`) | 원자적 JSON 파일 캐시(`FileAlertFeedCache`)와 서버 `syncedAt` 전달 경로를 설계하고 콜드 스타트·새로고침 실패·복구 시나리오를 테스트 주도 검증 | 네트워크 장애 시에도 최근 재난문자 오프라인 열람 및 마지막 동기화 시각 안내 구현 |
+| `2026-12-04` | 안전디딤돌 FCM 실시간 수신 및 기기별 APNs 재배포 (`#25`) | 코딩 에이전트 + PostgreSQL/Prisma 7 통합 테스트 | `push-receiver-v2` 단일 FCM 수신과 Prisma 7 영속화(`FcmReceiverRepository`), 포함 우선(`include_and_exclude`)·위급재난 예외·일반구 매칭 푸시 필터 엔진 구현 및 단위/통합 테스트 검증 | 인앱 피드와 동일한 도메인 정책을 유지하는 실시간 푸시 재배포 파이프라인 완성 |
+| `2026-12-05` | iOS APNs 기기 등록 및 필터 설정 자동 동기화 (`#27`) | 코딩 에이전트 + `ios-simulator-skill` 검증 + 단위 테스트 | `embedded.mobileprovision` 기반 APNs 환경 자동 판별, 10자리→5자리 법정동코드 매핑, 350ms 디바운스·시퀀스 번호 동기화 관리자 구현 및 시뮬레이터 상태 UI 검증 | 설정 변경 시 서버와 안전하게 동기화되는 APNs 등록 흐름 및 경계값 테스트 스위트 2종 확보 |
+| `2026-12-07` | 관심 지역 별칭·생활권 배지 및 빠른 필터 칩 (`#31`) | 코딩 에이전트 + `ios-simulator-skill` 검증 | `SubscribedRegion` 별칭 모델 확장, 피드 빠른 필터 바·배지 컴포넌트 구현 및 시뮬레이터 다중 화면 검증 | 다중 생활권(우리 집·부모님 댁 등)을 한눈에 구분하고 즉시 전환하는 UX 고도화 |
 
 ---
 
@@ -98,3 +103,83 @@
 
 4. **검증 결과 및 배운 점**
    - 서버 `safety-data-parser.service.test.js`·`alerts.routes.test.js` 및 iOS `SafetyDataAPIDecodingTests`에 해당 경계 케이스 단위 테스트를 추가하여 재발을 방지함.
+
+### [사례 #3] 목록 페이지네이션 비동기 취소(`Task.isCancelled`) 오탐 및 좁은 화면 헤더·하단 행 레이아웃 수정 (2026-12-02, 관련 이슈/PR: #15 / PR #16)
+
+1. **상황 및 마주친 문제**
+   - 맞춤 피드·주변 알림·통합 검색에 offset 페이지네이션과 전체 건수 표시를 도입한 뒤 리뷰 및 시뮬레이터 시각 검토 과정에서 3가지 문제가 드러남.
+   - 첫째, 당겨서 새로고침이나 탭 전환으로 진행 중인 비동기 `Task`가 취소될 때 `CancellationError`가 사용자에게 네트워크 오류 메시지로 표시되었고, 새 조회 조건이 실패한 뒤 "더 보기"를 누르면 실패한 조건으로 추가 로드가 시도되거나 밀려서 버려진 위치 조회 결과가 주변 알림 캐시 키를 덮어쓰는 경합이 발생함.
+   - 둘째, 좁은 화면 및 큰 글자(Dynamic Type) 환경에서 주변 알림·검색 결과 헤더가 잘리거나 한 줄에 겹쳐 표시됨.
+   - 셋째, "더 보기" 버튼 내부의 진행 문구가 버튼 `tint` 색상을 상속받아 대비가 떨어졌고, 맞춤 알림 건수 요약이 필터 적용 전/후 건수를 혼동하게 표기됨.
+
+2. **AI의 초기 제안과 틀렸던 지점**
+   - 초기 생성된 `AlertPaginationController`는 `catch` 블록에서 `Task.isCancelled`를 구분하지 않고 모든 오류를 동일하게 `firstPageErrorMessage`에 기록했으며, `loadFirstPage`가 결과 반영 여부를 반환하지 않아 호출 측 ViewModel이 무효화된 응답을 식별할 수 없었음.
+   - 헤더 UI 역시 고정 `HStack` 배치로 작성되어 Dynamic Type 확대 시 레이아웃이 무너졌고, SwiftUI `Button` 라벨의 기본 tint 상속에 따른 가독성 저하를 놓침.
+
+3. **원인 분석 및 해결 과정**
+   - 2인 상호 코드 리뷰와 iOS 시뮬레이터 시각 검증을 통해 취소·경합·시각 결함을 각각 분리해 수정함(`bef2939`, `09d9c58`).
+   - `AlertPaginationController`에 `requestGeneration` 세대 카운터와 `loadFirstPage`의 `Bool` 반환값(최신 세대 반영 여부)을 도입하고, `Task.isCancelled` 시 오류 표시를 생략하며 마지막으로 성공한 `activeFetcher`만 유지하도록 교정함.
+   - 주변 알림·검색 결과 헤더에는 `ViewThatFits`를 적용해 공간이 부족할 때 자동으로 2줄 배치되도록 전환했고, 하단 진행 문구 색상을 시스템 보조 회색으로 고정하며 맞춤 알림 요약을 `"불러온 최근 알림 M / N건 (필터 적용 전)"`으로 명확화함.
+
+4. **검증 결과 및 배운 점**
+   - `AlertPaginationTests`에 취소 처리·세대 경합·실패 후 마지막 성공 조건 유지 테스트를 추가하고 `SafetyDataAPIDecodingTests`의 검색 페이징 쿼리 테스트를 복원함(`545e6d2`).
+   - 비동기 UI 상태 관리에서는 "요청 취소"와 "실제 네트워크 오류"를 반드시 분리해야 하며, 시뮬레이터 시각 검토가 정적 테스트로 잡히지 않는 대비·줄바꿈 결함을 조기에 걸러준다는 점을 확인함.
+
+### [사례 #4] 오프라인 캐시 복원 시 `syncedAt` 동기화 시각 보존 및 오프라인 추가 페이지네이션 충돌 차단 (2026-12-03, 관련 이슈/PR: #17 / PR #18)
+
+1. **상황 및 마주친 문제**
+   - 네트워크 장애·일시적 서버 단절 시에도 최근 맞춤 재난문자를 확인할 수 있도록 로컬 캐시와 오프라인 보기 배너(`"마지막 동기화 YYYY.MM.dd HH:mm · 오프라인 보기"`)를 구현하던 중 두 가지 경계 케이스가 발생함.
+   - 첫째, 앱을 오프라인 상태로 콜드 스타트해 로컬 캐시 스냅샷을 복원한 뒤 사용자가 목록 하단으로 스크롤하면, 서버 연결이 없는 상태에서 이전 `totalCount` 기준으로 추가 페이지 로드("더 보기")가 노출·시도될 위험이 있었음.
+   - 둘째, 이미 온라인으로 데이터를 불러온 뒤 당겨서 새로고침이 실패해 오프라인 모드로 전환될 때 마지막 성공 동기화 시각(`syncedAt`)이 유실되거나, 앱 강제 종료 중 파일 쓰기가 중단되면 캐시 JSON이 깨질 위험이 있었음.
+
+2. **AI의 초기 제안과 틀렸던 지점**
+   - 단순 `UserDefaults` 저장이나 일반 파일 덮어쓰기는 대용량 목록 직렬화 및 부분 쓰기 손상에 취약하며, 캐시 복원 시 서버 `totalCount`와 `activeFetcher`를 그대로 두면 오프라인 상태에서 추가 페이지네이션 UI가 비정상 노출됨.
+
+3. **원인 분석 및 해결 과정**
+   - 앱 캐시 디렉터리에 `NSLock`과 `.atomic` 옵션을 적용한 `FileAlertFeedCache`를 구현하고 최대 저장 건수를 `AlertPageSize.serverMaximum`으로 제한하며, 디스크 쓰기 실패가 온라인 피드 동작을 방해하지 않도록 격리함.
+   - `AlertDTO` → `AlertPage` → `CachedFeedSnapshot` 경로로 서버 `syncedAt` 타임스탬프를 일관되게 매핑하고, `AlertPaginationController.restoreCachedSnapshot(_:)`에서 `activeFetcher = nil` 및 `totalCount = snapshot.alerts.count`로 설정해 오프라인 보기 중 추가 페이지네이션을 안전하게 비활성화함.
+   - `AlertFeedViewModel`에서 새로고침 실패 시 최초 성공 동기화 시각을 보존하고, 네트워크 복구로 조회에 성공하면 `OfflineFeedBannerView`를 즉시 해제하도록 상태 전이를 정리함.
+
+4. **검증 결과 및 배운 점**
+   - `AlertFeedCacheTests` 단위 테스트 6종(원자적 저장/복원, 최대 건수 제한, 오프라인 콜드 스타트 복원, 새로고침 실패 시 동기화 시각 보존, 네트워크 복구 시 배너 해제 등)을 작성해 전 항목 통과를 검증함.
+
+### [사례 #5] 안전디딤돌 FCM 단일 수신기 영속화·중복 방지 및 서버-클라이언트 필터 정책·Docker 권한 일치화 (2026-12-04, 관련 이슈/PR: #25 / PR #26, `0b6f3d9`)
+
+1. **상황 및 마주친 문제**
+   - MVP 조기 완료 후 ADR-004에 따라 안전디딤돌 FCM 실시간 수신 → 기기별 APNs 재배포 파이프라인을 Node.js 서버에 구현하고 Docker 환경에 배포하는 과정에서 3가지 난관이 발생함.
+   - 첫째, `push-receiver-v2`의 기본 파일 저장 방식(`credentials.json`, `persistentIds.json`)을 그대로 쓰면 컨테이너 재시작·재배포 시 FCM 자격 증명이 초기화되어 매번 새 토큰을 등록하거나 이미 발송한 `persistentId` 알림을 중복 재배포할 위험이 있었음.
+   - 둘째, 초기 `/v1/devices` 서버는 단순 `allow`/`block` 단일 키워드 모드만 지원해 DisasterAlert의 핵심 정책인 **포함 키워드 우선(`IncludeKeyword > ExcludeKeyword`)**, **위급재난 예외 사용자 선택권**, **일반구 상위 시 매칭(예: `41110` 수원시 ↔ `41117` 수원시 영통구)**이 서버 푸시 필터와 불일치함.
+   - 셋째, 비루트(`node`) 사용자로 실행되는 Docker 런타임 컨테이너에서 재난문자 디스크 캐시 경로(`/app/data`) 쓰기 권한 오류가 발생함(`0b6f3d9`).
+
+2. **AI의 초기 제안과 틀렸던 지점**
+   - 초기 제안은 `push-receiver-v2` 예제를 따라 로컬 JSON 파일로 자격 증명과 `persistentIds`를 관리하고, 수신 콜백에서 비동기 APNs 발송을 병렬 호출해 순서·중복 제어가 느슨했음.
+   - 또한 기존 `keywords` 단일 배열 스키마만으로는 포함 키워드와 제외 키워드가 동시에 존재할 때 "포함 우선"을 판별할 수 없었고, `Dockerfile`에서 `/app/data`의 소유권을 `node:node`로 미리 생성하지 않아 런타임에 `EACCES`가 발생함.
+
+3. **원인 분석 및 해결 과정**
+   - PostgreSQL(Prisma 7)에 `FcmReceiverRepository` 스키마·마이그레이션을 추가해 단일 안전디딤돌 FCM 자격 증명과 최근 `persistentIds`를 영속화(초기 파일 시드 및 100건 주기 prune 포함)하고, `DidimdolPushReceiverService`에 직렬 큐(`#deliveryQueue`), 지수 백오프 재연결, `/health`의 `starting`/`listening` 준비 상태 연동을 구현함.
+   - `PushNotificationService`와 `device-validation.service.js`를 확장해 `include_and_exclude` 모드(포함 우선), `isEmergencyOverrideEnabled`, `RegionCatalogService` 기반 일반구 상위 시 매칭, APNs 4KB 페이로드 크기 검증 및 일시 오류 재시도를 반영함.
+   - Docker 권한 문제는 `server/Dockerfile`에서 `/app/data` 디렉터리를 생성·소유권(`node:node`) 지정하고 `docker-compose.yml`에 명명 볼륨(`server_data:/app/data`)을 마운트해 해결함.
+
+4. **검증 결과 및 배운 점**
+   - `didimdol-push-receiver.service.test.js`, `push-notification.service.test.js`, `device-validation.service.test.js`, `apns.client.test.js` 단위·통합 테스트 스위트를 추가해 시드·중복 방지·포함 우선·위급재난 예외·일반구 매칭을 자동 검증함.
+
+### [사례 #6] iOS APNs 환경 자동 판별·10자리→5자리 법정동코드 매핑 및 설정 동기화 경합 방지 (2026-12-05, 관련 이슈/PR: #27 / PR #28)
+
+1. **상황 및 마주친 문제**
+   - iOS 클라이언트에서 APNs 디바이스 토큰을 발급받아 서버 `PUT /v1/devices`로 필터 설정을 자동 동기화할 때 3가지 연동 과제가 발생함.
+   - 첫째, iOS `SubscribedRegion`은 읍·면·동까지 표현하는 10자리 법정동코드를 쓰지만, 안전디딤돌 FCM(`bAddrCd`)과 서버 `/v1/devices`는 5자리 시·군·구 코드(전국 `00000`, 최대 32개)와 키워드 길이·개수 제한을 검증함.
+   - 둘째, 개발(Debug), Ad-Hoc, TestFlight, App Store 빌드마다 APNs 환경(`sandbox` vs `production`)이 달라 잘못된 환경을 서버에 등록하면 APNs 발송 시 `BadDeviceToken` 오류가 발생함.
+   - 셋째, 사용자가 설정 화면에서 키워드나 지역을 연속으로 편집할 때마다 즉시 `PUT /v1/devices`를 전송하면 IP당 분당 60회 레이트 리밋을 소모하고, 느린 이전 응답이 최신 동기화 상태를 덮어쓰는 경합이 발생할 수 있음.
+
+2. **AI의 초기 제안과 틀렸던 지점**
+   - 초기 제안은 `#if DEBUG` 매크로만으로 `sandbox`/`production`을 결정했으나, 실제 서명 프로비저닝(`aps-environment`)과 어긋나는 배포 조합을 놓칠 수 있었고, 10자리 코드를 그대로 보내거나 중복 시·군·구 코드를 제거하지 않으면 서버 400 검증 오류를 유발함.
+   - 또한 `SettingsStore` 변경 콜백마다 즉시 네트워크 요청을 보내면 연속 입력 시 중복 요청·경합이 발생함.
+
+3. **원인 분석 및 해결 과정**
+   - `APNsEnvironmentDetector`가 `DISASTER_ALERT_APNS_ENVIRONMENT` 환경변수 → 번들 내 `embedded.mobileprovision`의 `aps-environment` XML 파싱 → `#if DEBUG` 폴백 순서로 환경을 정확히 판별하도록 구현함.
+   - `DeviceRegistrationPayloadBuilder`에서 10자리 법정동코드를 5자리 시·군·구 코드로 정규화·중복 제거(빈 관심 지역은 전국 `00000` 매핑, 최대 32개·키워드 최대 50자 제한 반영)하고 `include_and_exclude` 모드로 직렬화함.
+   - `PushNotificationManager`에 350ms 디바운스(`scheduleRuleSync`), 요청 시퀀스 번호(`activeSyncSequence`), 직전 성공 스냅샷 비교(`SyncedDeviceRecord`)를 도입해 중복 전송과 역전 경합을 차단했으며, 토큰 갱신 시 이전 토큰 자동 해제(`DELETE /v1/devices`)와 설정 화면 상태 UI(`PushRegistrationStatusSectionView`)를 연결함.
+
+4. **검증 결과 및 배운 점**
+   - `DeviceRegistrationTests`와 `PushNotificationManagerTests` 2개 테스트 스위트를 추가해 환경 판별·법정동코드/키워드 경계값·권한 거부·토큰 갱신·디바운스 동기화 흐름을 검증함.
+   - 클라이언트와 서버가 동일한 도메인 규칙을 공유하더라도 코드 자리수·레이트 리밋·실행 환경 같은 경계 계약은 전용 매퍼와 단위 테스트로 명시적으로 고정해야 운영 오류를 예방할 수 있음을 체득함.
