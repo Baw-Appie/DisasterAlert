@@ -9,6 +9,8 @@ final class PushNotificationAppDelegate: NSObject, UIApplicationDelegate, UNUser
         case failure(Error)
     }
 
+    /// 알림 탭을 화면 전환으로 넘기는 라우터. 델리게이트가 소유해 콜드 스타트 탭 이벤트도 보관한다.
+    let deepLinkRouter = AlertDeepLinkRouter()
     private weak var manager: PushNotificationManager?
     private var pendingEvent: PendingRemoteTokenEvent?
 
@@ -68,5 +70,29 @@ final class PushNotificationAppDelegate: NSObject, UIApplicationDelegate, UNUser
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         [.banner, .list, .sound]
+    }
+
+    /// 사용자가 재난문자 알림을 탭하면 맞춤 알림 탭의 상세 화면으로 이동시킨다.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else {
+            return
+        }
+        let content = response.notification.request.content
+        guard let payload = PushAlertPayload(
+            userInfo: content.userInfo,
+            title: content.title,
+            body: content.body,
+            receivedAt: response.notification.date
+        ) else {
+            return
+        }
+        await routeNotificationTap(payload)
+    }
+
+    private func routeNotificationTap(_ payload: PushAlertPayload) {
+        deepLinkRouter.receive(payload)
     }
 }

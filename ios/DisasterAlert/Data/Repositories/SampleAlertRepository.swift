@@ -33,6 +33,8 @@ public protocol AlertRepositoryProtocol: Sendable {
     func fetchRecentAlerts(limit: Int, offset: Int, refresh: Bool) async throws -> AlertPage
     func searchAlerts(using query: AlertSearchQuery, limit: Int, offset: Int) async throws -> AlertPage
     func fetchAlertsByRegion(regionQuery: String, limit: Int, offset: Int) async throws -> AlertPage
+    /// 재난문자 단건 상세를 조회한다. 서버에 해당 일련번호가 없으면 `nil`.
+    func fetchAlertDetail(id: String) async throws -> DisasterAlert?
 }
 
 public extension AlertRepositoryProtocol {
@@ -58,6 +60,10 @@ public struct SampleAlertRepository: AlertRepositoryProtocol {
     public func fetchAlertsByRegion(regionQuery: String, limit: Int, offset: Int) async throws -> AlertPage {
         let query = AlertSearchQuery(selectedProvinceName: regionQuery)
         return try await searchAlerts(using: query, limit: limit, offset: offset)
+    }
+
+    public func fetchAlertDetail(id: String) async throws -> DisasterAlert? {
+        Self.sampleAlerts.first { $0.id == id }
     }
 
     private static func makePage(from alerts: [DisasterAlert], limit: Int, offset: Int) -> AlertPage {

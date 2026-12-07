@@ -38,6 +38,13 @@ private actor ToggleableAlertRepository: AlertRepositoryProtocol {
         }
         return AlertPage(alerts: [], totalCount: 0, offset: offset, limit: limit)
     }
+
+    func fetchAlertDetail(id: String) async throws -> DisasterAlert? {
+        if let failureError {
+            throw failureError
+        }
+        return nil
+    }
 }
 
 private struct FixedHTTPClient: HTTPDataFetching {

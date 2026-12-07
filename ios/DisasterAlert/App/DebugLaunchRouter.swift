@@ -4,6 +4,7 @@ import SwiftUI
 enum DebugLaunchRoute: String {
     case feed
     case detail
+    case pushDetail
     case settings
     case subscribedRegions
     case aliasEditor
@@ -44,6 +45,7 @@ struct DebugLaunchRouteView: View {
     let route: DebugLaunchRoute
     let alertRepository: AlertRepositoryProtocol
     let regionCatalogProvider: RegionCatalogProviding
+    @State private var debugDeepLinkRouter = AlertDeepLinkRouter()
 
     var body: some View {
         switch route {
@@ -53,6 +55,7 @@ struct DebugLaunchRouteView: View {
                 pushNotificationManager: makeSamplePushManager(),
                 alertRepository: SampleAlertRepository(),
                 regionCatalogProvider: regionCatalogProvider,
+                deepLinkRouter: debugDeepLinkRouter,
                 initialSelectedRegionCode: DebugLaunchRoute.selectedRegionCodeArgument
             )
 
@@ -73,6 +76,15 @@ struct DebugLaunchRouteView: View {
                         )
                     )
                 }
+            }
+
+        case .pushDetail:
+            NavigationStack {
+                PushAlertDetailView(
+                    request: AlertDeepLinkRequest(payload: Self.samplePushPayload),
+                    alertRepository: alertRepository,
+                    regionCatalogProvider: regionCatalogProvider
+                )
             }
 
         case .settings:
@@ -135,6 +147,18 @@ struct DebugLaunchRouteView: View {
             )
         }
     }
+
+    /// 서버에 없는 일련번호를 넣어 푸시 payload 폴백 화면(출처 안내 포함)을 확인한다.
+    private static let samplePushPayload = PushAlertPayload(
+        alertId: "20261204001",
+        rawCategoryName: "호우",
+        regionCodes: ["11500", "36110"],
+        fcmMessageId: "debug-fcm-message",
+        title: "[위급재난] 서울 강서구 극한 호우 대피 명령",
+        body: "[강서구청] 오늘 14:10 강서구 일대 시간당 80mm 이상 극한 호우. " +
+            "저지대·반지하 거주민은 즉시 인근 대피소로 대피 바랍니다.",
+        receivedAt: Date()
+    )
 
     private var previewDefaults: UserDefaults {
         UserDefaults(suiteName: "com.undefined.DisasterAlert.preview") ?? .standard
