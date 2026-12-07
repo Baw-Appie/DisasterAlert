@@ -3,6 +3,16 @@ import Foundation
 public protocol SettingsRepositoryProtocol {
     func loadRule() -> AlertFilterRule
     func saveRule(_ rule: AlertFilterRule)
+    func loadDeveloperModeEnabled() -> Bool
+    func saveDeveloperModeEnabled(_ isEnabled: Bool)
+}
+
+public extension SettingsRepositoryProtocol {
+    func loadDeveloperModeEnabled() -> Bool {
+        false
+    }
+
+    func saveDeveloperModeEnabled(_ isEnabled: Bool) {}
 }
 
 public final class UserDefaultsSettingsRepository: SettingsRepositoryProtocol {
@@ -26,5 +36,13 @@ public final class UserDefaultsSettingsRepository: SettingsRepositoryProtocol {
             return
         }
         userDefaults.set(encodedRule, forKey: storageKey)
+    }
+
+    public func loadDeveloperModeEnabled() -> Bool {
+        APIConfiguration.isDeveloperModeEnabled(userDefaults: userDefaults)
+    }
+
+    public func saveDeveloperModeEnabled(_ isEnabled: Bool) {
+        APIConfiguration.setDeveloperModeEnabled(isEnabled, userDefaults: userDefaults)
     }
 }

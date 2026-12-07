@@ -5,9 +5,6 @@ struct SettingsView: View {
     var pushNotificationManager: PushNotificationManager
     let regionCatalogProvider: RegionCatalogProviding
 
-    @State private var serverURLInput = APIConfiguration.currentBaseURL().absoluteString
-    @State private var serverStatusMessage: String?
-
     var body: some View {
         Form {
             Section {
@@ -61,59 +58,28 @@ struct SettingsView: View {
                 Text("원하는 키워드만 받거나 불필요한 반복 키워드를 제외한 안전 알림만 모아볼 수 있습니다.")
             }
 
-            PushRegistrationStatusSectionView(
-                settingsStore: settingsStore,
-                pushNotificationManager: pushNotificationManager
-            )
-
-            serverConfigurationSection
+            Section {
+                NavigationLink {
+                    DeveloperSettingsView(
+                        settingsStore: settingsStore,
+                        pushNotificationManager: pushNotificationManager
+                    )
+                } label: {
+                    HStack {
+                        Text("개발자 모드")
+                        Spacer()
+                        Text(settingsStore.isDeveloperModeEnabled ? "켜짐" : "꺼짐")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityIdentifier("developerSettingsLink")
+            } header: {
+                Text("개발자 설정")
+            } footer: {
+                Text("푸시 알림(APNs) 연동 상태와 데이터 연동 서버 설정은 개발자 모드에서만 표시됩니다.")
+            }
         }
         .navigationTitle("설정")
         .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private var serverConfigurationSection: some View {
-        Section {
-            TextField("http://127.0.0.1:3000", text: $serverURLInput)
-                .keyboardType(.URL)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-
-            HStack {
-                Button("서버 주소 저장") {
-                    if APIConfiguration.saveCustomBaseURL(serverURLInput) {
-                        serverURLInput = APIConfiguration.currentBaseURL().absoluteString
-                        serverStatusMessage = "저장되었습니다. 목록 및 APNs 설정에 바로 반영됩니다."
-                        Task {
-                            await pushNotificationManager.syncNow(rule: settingsStore.rule, force: true)
-                        }
-                    } else {
-                        serverStatusMessage = "올바른 http:// 또는 https:// 주소를 입력해주세요."
-                    }
-                }
-
-                Spacer()
-
-                Button("기본값 복원") {
-                    _ = APIConfiguration.saveCustomBaseURL("")
-                    serverURLInput = APIConfiguration.currentBaseURL().absoluteString
-                    serverStatusMessage = "기본 로컬 서버 주소로 복원되었습니다."
-                    Task {
-                        await pushNotificationManager.syncNow(rule: settingsStore.rule, force: true)
-                    }
-                }
-                .foregroundStyle(.secondary)
-            }
-
-            if let serverStatusMessage {
-                Text(serverStatusMessage)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        } header: {
-            Text("데이터 연동 서버")
-        } footer: {
-            Text("재난안전데이터 공유플랫폼(DSSP-IF-00247) 연동 Node.js 백엔드 주소입니다.")
-        }
     }
 }

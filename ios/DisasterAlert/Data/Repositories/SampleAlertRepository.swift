@@ -12,17 +12,17 @@ public enum AlertRepositoryError: LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .invalidEndpoint:
-            return "API 서버 주소 형식이 올바르지 않습니다. 설정에서 서버 주소를 확인해주세요."
+            return "API 서버 주소 형식이 올바르지 않습니다. 개발자 모드의 서버 주소 설정을 확인해주세요."
         case .networkUnavailable:
-            return "서버와 연결할 수 없습니다. Node.js 서버 실행 상태와 네트워크 연결을 확인한 뒤 다시 시도해주세요."
+            return "서버와 연결할 수 없습니다. 네트워크 연결 상태를 확인한 뒤 다시 시도해주세요."
         case .invalidResponse:
             return "서버 응답 데이터를 해석할 수 없습니다. 잠시 후 다시 시도해주세요."
         case .badRequest(let detail):
             return detail ?? "요청 조건이 올바르지 않습니다. 검색 조건을 다시 확인해주세요."
         case .serviceUnavailable:
-            return "서버에 재난안전데이터 API 키(SAFETYDATA_API_KEY)가 설정되지 않았습니다."
+            return "현재 재난문자 서비스를 일시적으로 이용할 수 없습니다. 잠시 후 다시 시도해주세요."
         case .upstreamUnavailable:
-            return "재난안전데이터 공유플랫폼 응답이 지연되고 있습니다. 잠시 후 다시 시도해주세요."
+            return "재난문자 데이터 수신 응답이 지연되고 있습니다. 잠시 후 다시 시도해주세요."
         case .serverError(let statusCode):
             return "서버 처리 중 오류가 발생했습니다. (HTTP \(statusCode))"
         }
