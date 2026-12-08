@@ -81,6 +81,7 @@ export class DidimdolPushReceiverService {
     fcmReceiverRepository,
     safekoreaFcmClient,
     pushNotificationService,
+    alertsService = null,
     seedCredentialsFilePath = null,
     seedPersistentIdsFilePath = null,
     maxPersistentIds = DEFAULT_MAX_PERSISTENT_IDS,
@@ -91,6 +92,7 @@ export class DidimdolPushReceiverService {
     this.fcmReceiverRepository = fcmReceiverRepository;
     this.safekoreaFcmClient = safekoreaFcmClient;
     this.pushNotificationService = pushNotificationService;
+    this.alertsService = alertsService;
     this.seedCredentialsFilePath = seedCredentialsFilePath;
     this.seedPersistentIdsFilePath = seedPersistentIdsFilePath;
     this.maxPersistentIds = maxPersistentIds;
@@ -341,6 +343,9 @@ export class DidimdolPushReceiverService {
       };
     }
 
+    // 푸시를 받은 사용자가 바로 탭해도 상세 조회가 되도록 APNs 재배포보다 먼저 캐시에 반영합니다.
+    await this.#publishToAlertsCache(details, messageId);
+
     const expirationEpochSeconds =
       this.#nowEpochSecondsProvider() + DEFAULT_APNS_EXPIRATION_SECONDS;
 
@@ -375,6 +380,30 @@ export class DidimdolPushReceiverService {
       regionCodes: details.regionCodes,
       summary,
     };
+  }
+
+  // 캐시 반영 실패가 APNs 재배포를 막지 않도록 오류는 기록만 합니다.
+  async #publishToAlertsCache(details, messageId) {
+    if (!this.alertsService) {
+      return;
+    }
+
+    const metadata = details.customPayload['data'];
+    try {
+      await this.alertsService.registerRealtimeAlert({
+        alertId: metadata.smsTrsmSn,
+        title: details.title,
+        body: details.body,
+        rawCategoryName: metadata.dsstrSeNm,
+        regionCodes: details.regionCodes,
+      });
+      this.alertsService.requestBackgroundSync();
+    } catch (cacheError) {
+      this.logger?.warn?.(
+        { err: cacheError, messageId },
+        'Failed to publish SafeKorea FCM notification to alerts cache',
+      );
+    }
   }
 
   async #tryLoadSeedCredentials() {

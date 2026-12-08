@@ -132,11 +132,34 @@ export const VALID_DISASTER_CATEGORIES = new Set([
 
 export const VALID_SEVERITY_LEVELS = new Set(['emergency', 'urgent', 'safety']);
 
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const NATIONWIDE_PUSH_REGION_CODE = '00000';
+const MAX_ALERT_ID_LENGTH = 64;
+
 export function mapSeverityLevel(rawEmergencyStepName) {
   if (typeof rawEmergencyStepName !== 'string') {
     return 'safety';
   }
   return SEVERITY_MAP.get(rawEmergencyStepName.trim()) ?? 'safety';
+}
+
+// 실시간 푸시에는 긴급 단계 필드가 없어 제목의 `[위급재난]`·`[긴급재난]` 표기로 추정합니다.
+export function inferSeverityFromPushTitle(rawTitle) {
+  if (typeof rawTitle !== 'string') {
+    return 'safety';
+  }
+  const normalizedTitle = rawTitle.normalize('NFKC');
+  for (const [emergencyStepName, severity] of SEVERITY_MAP) {
+    if (normalizedTitle.includes(emergencyStepName)) {
+      return severity;
+    }
+  }
+  return 'safety';
+}
+
+export function formatKstIsoTimestamp(date) {
+  const kstShiftedDate = new Date(date.getTime() + KST_OFFSET_MS);
+  return `${kstShiftedDate.toISOString().slice(0, 19)}+09:00`;
 }
 
 export function mapDisasterCategory(rawDisasterTypeName, rawMessageText = '') {
@@ -304,6 +327,75 @@ export class SafetyDataParserService {
     };
   }
 
+  /**
+   * 안전디딤돌 실시간 푸시 내용으로 임시 재난문자를 만듭니다.
+   * 공공 API(DSSP-IF-00247)에 같은 일련번호가 반영되면 정식 데이터로 교체됩니다.
+   */
+  parseRealtimePushAlert({
+    alertId,
+    title,
+    body,
+    rawCategoryName = null,
+    regionCodes = [],
+    receivedAt,
+  }) {
+    const serialNumber =
+      typeof alertId === 'string' || typeof alertId === 'number' ? String(alertId).trim() : '';
+    const cleanedMessage = cleanAlertMessage(body) || cleanAlertMessage(title);
+    if (
+      serialNumber.length === 0 ||
+      serialNumber.length > MAX_ALERT_ID_LENGTH ||
+      cleanedMessage.length === 0
+    ) {
+      return null;
+    }
+
+    const targetRegions = this.#resolvePushTargetRegions(regionCodes);
+    if (targetRegions === null) {
+      return null;
+    }
+
+    const normalizedCategoryName =
+      typeof rawCategoryName === 'string' && rawCategoryName.trim().length > 0
+        ? rawCategoryName.trim()
+        : '기타';
+    const category = mapDisasterCategory(normalizedCategoryName, cleanedMessage);
+
+    return {
+      id: serialNumber,
+      category,
+      rawCategoryName: normalizedCategoryName,
+      severity: inferSeverityFromPushTitle(title),
+      message: cleanedMessage,
+      targetRegions,
+      issuedAt: formatKstIsoTimestamp(receivedAt),
+      issuedAtMs: receivedAt.getTime(),
+      senderName: extractSenderName(cleanedMessage, targetRegions),
+      actionGuidelines: extractActionGuidelines(cleanedMessage, category),
+      isProvisional: true,
+    };
+  }
+
+  // 빈 배열은 전국 발령을 뜻하므로, 해석할 수 있는 지역이 없으면 전국으로 오인되지 않게 null을 돌려줍니다.
+  #resolvePushTargetRegions(regionCodes) {
+    if (!Array.isArray(regionCodes) || regionCodes.length === 0) {
+      return null;
+    }
+    if (regionCodes.includes(NATIONWIDE_PUSH_REGION_CODE)) {
+      return [];
+    }
+
+    const regionsByCode = new Map();
+    for (const regionCode of regionCodes) {
+      // 10자리 형태로 조회해 카탈로그에 없는 시·군·구 코드는 시·도 단위로 대체합니다.
+      const matchedRegion = this.regionCatalogService.lookupRegionByCode(`${regionCode}00000`);
+      if (matchedRegion) {
+        regionsByCode.set(matchedRegion.code, matchedRegion);
+      }
+    }
+    return regionsByCode.size > 0 ? Array.from(regionsByCode.values()) : null;
+  }
+
   serializeAlert(parsedAlert) {
     return {
       id: parsedAlert.id,
@@ -315,6 +407,7 @@ export class SafetyDataParserService {
       issuedAt: parsedAlert.issuedAt,
       senderName: parsedAlert.senderName,
       actionGuidelines: parsedAlert.actionGuidelines,
+      ...(parsedAlert.isProvisional ? { isProvisional: true } : {}),
     };
   }
 }

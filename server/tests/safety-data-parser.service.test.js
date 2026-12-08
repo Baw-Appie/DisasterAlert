@@ -113,4 +113,71 @@ describe('RegionCatalogService and SafetyDataParserService', () => {
     assert.equal(trafficRow.rawCategoryName, '기타');
     assert.equal(trafficRow.senderName, '북구');
   });
+
+  it('builds a provisional alert from a realtime push and refuses payloads it cannot place', () => {
+    const receivedAt = new Date('2026-12-08T03:15:20Z');
+    const provisionalAlert = parserService.parseRealtimePushAlert({
+      alertId: 270900,
+      title: '[긴급재난] 서울 강서구 호우경보',
+      body: '강서구 호우경보 발효. ▲하천변 접근 금지 ▲저지대 차량 이동 [강서구]',
+      rawCategoryName: '호우',
+      regionCodes: ['11500', '11999'],
+      receivedAt,
+    });
+
+    assert.equal(provisionalAlert.id, '270900');
+    assert.equal(provisionalAlert.isProvisional, true);
+    assert.equal(provisionalAlert.category, 'heavyRain');
+    assert.equal(provisionalAlert.severity, 'urgent');
+    assert.equal(provisionalAlert.senderName, '강서구');
+    assert.equal(provisionalAlert.issuedAt, '2026-12-08T12:15:20+09:00');
+    assert.equal(provisionalAlert.issuedAtMs, receivedAt.getTime());
+    assert.deepEqual(provisionalAlert.actionGuidelines, ['하천변 접근 금지', '저지대 차량 이동']);
+    // 카탈로그에 없는 시·군·구 코드(11999)는 시·도 단위로 대체됩니다.
+    assert.deepEqual(provisionalAlert.targetRegions, [
+      {
+        code: '1150000000',
+        provinceName: '서울특별시',
+        districtName: '강서구',
+        neighborhoodName: null,
+      },
+      {
+        code: '1100000000',
+        provinceName: '서울특별시',
+        districtName: null,
+        neighborhoodName: null,
+      },
+    ]);
+    assert.equal(parserService.serializeAlert(provisionalAlert).isProvisional, true);
+
+    const nationwideAlert = parserService.parseRealtimePushAlert({
+      alertId: '270901',
+      title: '[위급재난] 전국 민방위 경보',
+      body: '',
+      regionCodes: ['00000'],
+      receivedAt,
+    });
+    assert.deepEqual(nationwideAlert.targetRegions, []);
+    assert.equal(nationwideAlert.severity, 'emergency');
+    assert.equal(nationwideAlert.message, '[위급재난] 전국 민방위 경보');
+
+    const basePush = { title: '안내', body: '본문', regionCodes: ['11500'], receivedAt };
+    assert.equal(parserService.parseRealtimePushAlert({ ...basePush, alertId: undefined }), null);
+    assert.equal(parserService.parseRealtimePushAlert({ ...basePush, alertId: '  ' }), null);
+    // 해석할 수 없는 지역만 있으면 전국 발령(빈 배열)으로 오인되지 않도록 만들지 않습니다.
+    assert.equal(
+      parserService.parseRealtimePushAlert({ ...basePush, alertId: '1', regionCodes: ['99999'] }),
+      null,
+    );
+    assert.equal(
+      parserService.serializeAlert(
+        parserService.parseSafetyDataRow({
+          SN: 1,
+          CRT_DT: '2026/12/02 11:30:38',
+          MSG_CN: '안내 [북구]',
+        }),
+      ).isProvisional,
+      undefined,
+    );
+  });
 });
