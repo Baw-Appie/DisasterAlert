@@ -3,7 +3,9 @@ import SwiftUI
 struct AlertFeedView: View {
     @Bindable var settingsStore: SettingsStore
     var pushNotificationManager: PushNotificationManager
+    var bookmarkStore: AlertBookmarkStore
     @State private var viewModel: AlertFeedViewModel
+    @State private var selectedSection: FeedSectionMode
     @State private var isShowingSettings = false
     @State private var navigationPath = NavigationPath()
     private let alertRepository: AlertRepositoryProtocol
@@ -13,20 +15,24 @@ struct AlertFeedView: View {
     init(
         settingsStore: SettingsStore,
         pushNotificationManager: PushNotificationManager,
+        bookmarkStore: AlertBookmarkStore? = nil,
         alertRepository: AlertRepositoryProtocol,
         regionCatalogProvider: RegionCatalogProviding,
         feedCache: any AlertFeedCacheProtocol = InMemoryAlertFeedCache(),
         deepLinkRouter: AlertDeepLinkRouter,
-        initialSelectedRegionCode: String? = nil
+        initialSelectedRegionCode: String? = nil,
+        initialSection: FeedSectionMode = .recent
     ) {
         self.settingsStore = settingsStore
         self.pushNotificationManager = pushNotificationManager
+        self.bookmarkStore = bookmarkStore ?? AlertBookmarkStore()
         let initialViewModel = AlertFeedViewModel(
             alertRepository: alertRepository,
             feedCache: feedCache
         )
         initialViewModel.selectedRegionCode = initialSelectedRegionCode
         self._viewModel = State(initialValue: initialViewModel)
+        self._selectedSection = State(initialValue: initialSection)
         self.alertRepository = alertRepository
         self.regionCatalogProvider = regionCatalogProvider
         self.deepLinkRouter = deepLinkRouter
@@ -34,67 +40,85 @@ struct AlertFeedView: View {
 
     var body: some View {
         let rule = settingsStore.rule
-        let filteredList = viewModel.filteredAlerts(using: rule)
-        let currentState = viewModel.viewState(for: filteredList, rule: rule)
 
         NavigationStack(path: $navigationPath) {
-            Group {
-                if currentState == .loaded {
-                    alertListContent(filteredList)
-                } else {
-                    nonListStateContent(for: currentState)
-                }
+            VStack(spacing: 0) {
+                FeedTopHeaderBar(
+                    selectedSection: $selectedSection,
+                    shouldShowRegionFilterBar: shouldShowRegionFilterBar,
+                    subscribedRegions: rule.subscribedRegions,
+                    selectedRegionCode: $viewModel.selectedRegionCode
+                )
+
+                sectionBody(using: rule)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if shouldShowRegionFilterBar {
-                    FeedRegionFilterBar(
-                        subscribedRegions: rule.subscribedRegions,
-                        selectedRegionCode: $viewModel.selectedRegionCode
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle("안전 알림 기록")
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            isShowingSettings = true
+                        } label: {
+                            Label("설정", systemImage: "gearshape")
+                        }
+                        .accessibilityIdentifier("openSettingsButton")
+                    }
+                }
+                .navigationDestination(isPresented: $isShowingSettings) {
+                    SettingsView(
+                        settingsStore: settingsStore,
+                        pushNotificationManager: pushNotificationManager,
+                        regionCatalogProvider: regionCatalogProvider
                     )
                 }
-            }
-            .navigationTitle("안전 알림 기록")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        isShowingSettings = true
-                    } label: {
-                        Label("설정", systemImage: "gearshape")
+                .navigationDestination(for: DisasterAlert.self) { selectedAlert in
+                    AlertDetailView(
+                        alert: selectedAlert,
+                        matchedRegions: viewModel.matchedRegions(for: selectedAlert, using: rule),
+                        matchedKeywords: viewModel.matchedKeywords(for: selectedAlert, using: rule),
+                        bookmarkStore: bookmarkStore
+                    )
+                }
+                .onChange(of: rule.subscribedRegions) { _, _ in
+                    viewModel.syncSelectedRegionIfNeeded(with: settingsStore.rule)
+                }
+                .navigationDestination(for: AlertDeepLinkRequest.self) { request in
+                    pushAlertDetail(for: request, rule: rule)
+                }
+                .task {
+                    if viewModel.needsInitialLoad {
+                        await viewModel.loadAlerts()
                     }
-                    .accessibilityIdentifier("openSettingsButton")
                 }
-            }
-            .navigationDestination(isPresented: $isShowingSettings) {
-                SettingsView(
-                    settingsStore: settingsStore,
-                    pushNotificationManager: pushNotificationManager,
-                    regionCatalogProvider: regionCatalogProvider
-                )
-            }
-            .navigationDestination(for: DisasterAlert.self) { selectedAlert in
-                AlertDetailView(
-                    alert: selectedAlert,
-                    matchedRegions: viewModel.matchedRegions(for: selectedAlert, using: rule),
-                    matchedKeywords: viewModel.matchedKeywords(for: selectedAlert, using: rule)
-                )
-            }
-            .onChange(of: rule.subscribedRegions) { _, _ in
-                viewModel.syncSelectedRegionIfNeeded(with: settingsStore.rule)
-            }
-            .navigationDestination(for: AlertDeepLinkRequest.self) { request in
-                pushAlertDetail(for: request, rule: rule)
-            }
-            .task {
-                if viewModel.needsInitialLoad {
-                    await viewModel.loadAlerts()
-                }
-            }
         }
         .onChange(of: deepLinkRouter.pendingRequest, initial: true) {
             openPendingPushAlertIfNeeded()
         }
         .onAppear {
             openPendingPushAlertIfNeeded()
+        }
+    }
+
+    @ViewBuilder
+    private func sectionBody(using rule: AlertFilterRule) -> some View {
+        switch selectedSection {
+        case .recent:
+            let filteredList = viewModel.filteredAlerts(using: rule)
+            let currentState = viewModel.viewState(for: filteredList, rule: rule)
+            if currentState == .loaded {
+                alertListContent(filteredList)
+            } else {
+                nonListStateContent(for: currentState)
+            }
+
+        case .bookmarks:
+            BookmarkedAlertsContentView(
+                bookmarkStore: bookmarkStore,
+                matchedRegions: { viewModel.matchedRegions(for: $0, using: rule) },
+                matchedKeywords: { viewModel.matchedKeywords(for: $0, using: rule) },
+                onSwitchToRecent: { selectedSection = .recent }
+            )
         }
     }
 
@@ -128,12 +152,8 @@ struct AlertFeedView: View {
             FeedStateView(
                 state: currentState,
                 onRetry: retryLoadingAlerts,
-                onOpenSettings: {
-                    isShowingSettings = true
-                },
-                onResetSelectedRegion: {
-                    viewModel.selectedRegionCode = nil
-                }
+                onOpenSettings: { isShowingSettings = true },
+                onResetSelectedRegion: { viewModel.selectedRegionCode = nil }
             )
         }
     }
@@ -169,20 +189,7 @@ struct AlertFeedView: View {
                 }
 
                 ForEach(alerts) { alert in
-                    NavigationLink(value: alert) {
-                        AlertRowView(
-                            alert: alert,
-                            matchedRegions: viewModel.matchedRegions(
-                                for: alert,
-                                using: settingsStore.rule
-                            ),
-                            matchedKeywords: viewModel.matchedKeywords(
-                                for: alert,
-                                using: settingsStore.rule
-                            )
-                        )
-                    }
-                    .alertSeverityRowBackground(alert.severity)
+                    alertRowLink(for: alert)
                 }
 
                 AlertPaginationFooter(
@@ -208,15 +215,21 @@ struct AlertFeedView: View {
         }
     }
 
-    private var unmatchedLoadedPagesRow: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("불러온 알림 중 맞춤 필터에 맞는 항목이 아직 없습니다.")
-                .font(.subheadline.weight(.medium))
-            Text("아래 '더 보기'로 이전 알림을 이어서 확인해보세요.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+    private func alertRowLink(for alert: DisasterAlert) -> some View {
+        NavigationLink(value: alert) {
+            AlertRowView(
+                alert: alert,
+                matchedRegions: viewModel.matchedRegions(for: alert, using: settingsStore.rule),
+                matchedKeywords: viewModel.matchedKeywords(for: alert, using: settingsStore.rule),
+                isBookmarked: bookmarkStore.isBookmarked(alert)
+            )
         }
-        .padding(.vertical, 4)
+        .alertSeverityRowBackground(alert.severity)
+        .alertBookmarkSwipeAction(for: alert, in: bookmarkStore)
+    }
+
+    private var unmatchedLoadedPagesRow: some View {
+        FeedUnmatchedLoadedPagesRow()
     }
 
     private func alertListSectionTitle(count: Int) -> String {
@@ -234,31 +247,13 @@ struct AlertFeedView: View {
     }
 
     private func filterSummaryRow(count: Int) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Label("적용 중인 맞춤 필터", systemImage: "line.3.horizontal.decrease.circle")
-                    .font(.subheadline.weight(.semibold))
-                Spacer()
-                Text("표시 \(count.formatted())건")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            Text(
-                "지역: \(activeRegionSummaryText) · " +
-                "키워드: \(settingsStore.rule.keywordFilterMode.shortSummary) · " +
-                "긴급알림: \(settingsStore.rule.isEmergencyOverrideEnabled ? "켜짐" : "꺼짐")"
-            )
-            .font(.caption)
-            .foregroundStyle(.secondary)
-
-            // 위 "표시 N건"은 맞춤 필터 적용 후, 이 줄은 필터 적용 전 서버(또는 로컬 캐시) 건수다.
-            Text(sourceProgressText)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .accessibilityIdentifier("feedPaginationProgressText")
-        }
-        .padding(.vertical, 2)
+        FeedFilterSummaryRow(
+            displayedCount: count,
+            activeRegionSummary: activeRegionSummaryText,
+            keywordSummary: settingsStore.rule.keywordFilterMode.shortSummary,
+            isEmergencyOverrideEnabled: settingsStore.rule.isEmergencyOverrideEnabled,
+            sourceProgressText: sourceProgressText
+        )
     }
 
     private var sourceProgressText: String {
@@ -293,6 +288,7 @@ private extension AlertFeedView {
             request: request,
             alertRepository: alertRepository,
             regionCatalogProvider: regionCatalogProvider,
+            bookmarkStore: bookmarkStore,
             matchedRegions: { viewModel.matchedRegions(for: $0, using: rule) },
             matchedKeywords: { viewModel.matchedKeywords(for: $0, using: rule) }
         )

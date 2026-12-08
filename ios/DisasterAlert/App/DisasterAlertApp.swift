@@ -6,6 +6,7 @@ struct DisasterAlertApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @State private var settingsStore: SettingsStore
     @State private var pushNotificationManager: PushNotificationManager
+    @State private var bookmarkStore: AlertBookmarkStore
     @State private var hasCompletedInitialPushSetup = false
 
     private let alertRepository: AlertRepositoryProtocol
@@ -25,8 +26,12 @@ struct DisasterAlertApp: App {
         initialSettingsStore.onRuleChanged = { [weak initialPushManager] updatedRule in
             initialPushManager?.scheduleRuleSync(updatedRule)
         }
+        let bookmarkRepository = FileAlertBookmarkRepository(
+            fileName: useSampleMode ? "bookmarked-alerts-sample-v1.json" : "bookmarked-alerts-v1.json"
+        )
         self._settingsStore = State(initialValue: initialSettingsStore)
         self._pushNotificationManager = State(initialValue: initialPushManager)
+        self._bookmarkStore = State(initialValue: AlertBookmarkStore(repository: bookmarkRepository))
         self.shouldAutoSyncPushOnLaunch = !useSampleMode && !isRunningUnitTests
 
         let resolvedFeedCache = FileAlertFeedCache(
@@ -67,6 +72,7 @@ struct DisasterAlertApp: App {
         MainTabView(
             settingsStore: settingsStore,
             pushNotificationManager: pushNotificationManager,
+            bookmarkStore: bookmarkStore,
             alertRepository: alertRepository,
             regionCatalogProvider: regionCatalogRepository,
             feedCache: feedCache,

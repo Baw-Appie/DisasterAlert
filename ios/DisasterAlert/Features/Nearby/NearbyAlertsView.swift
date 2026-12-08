@@ -5,18 +5,21 @@ struct NearbyAlertsView: View {
     @State private var locationManager = LocationManager()
     @State private var viewModel: NearbyAlertsViewModel
     let subscribedRegions: [SubscribedRegion]
+    var bookmarkStore: AlertBookmarkStore
     let onSwitchToSettingsTab: () -> Void
     private let filterService = AlertFilterService()
 
     init(
         alertRepository: AlertRepositoryProtocol,
         subscribedRegions: [SubscribedRegion] = [],
+        bookmarkStore: AlertBookmarkStore? = nil,
         onSwitchToSettingsTab: @escaping () -> Void
     ) {
         self._viewModel = State(
             initialValue: NearbyAlertsViewModel(alertRepository: alertRepository)
         )
         self.subscribedRegions = subscribedRegions
+        self.bookmarkStore = bookmarkStore ?? AlertBookmarkStore()
         self.onSwitchToSettingsTab = onSwitchToSettingsTab
     }
 
@@ -39,7 +42,8 @@ struct NearbyAlertsView: View {
                         matchedRegions: filterService.matchedSubscribedRegions(
                             for: selectedAlert,
                             in: subscribedRegions
-                        )
+                        ),
+                        bookmarkStore: bookmarkStore
                     )
                 }
                 .onChange(of: locationManager.currentLocation) { _, updatedLocation in
@@ -173,9 +177,14 @@ struct NearbyAlertsView: View {
             Section("주변 재난문자") {
                 ForEach(viewModel.nearbyAlerts) { alert in
                     NavigationLink(value: alert) {
-                        AlertRowView(alert: alert, matchedKeywords: [])
+                        AlertRowView(
+                            alert: alert,
+                            matchedKeywords: [],
+                            isBookmarked: bookmarkStore.isBookmarked(alert)
+                        )
                     }
                     .alertSeverityRowBackground(alert.severity)
+                    .alertBookmarkSwipeAction(for: alert, in: bookmarkStore)
                 }
 
                 AlertPaginationFooter(

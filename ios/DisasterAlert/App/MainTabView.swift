@@ -10,6 +10,7 @@ enum AppTab: Hashable {
 struct MainTabView: View {
     @Bindable var settingsStore: SettingsStore
     var pushNotificationManager: PushNotificationManager
+    var bookmarkStore: AlertBookmarkStore
     let alertRepository: AlertRepositoryProtocol
     let regionCatalogProvider: RegionCatalogProviding
     var feedCache: any AlertFeedCacheProtocol = FileAlertFeedCache()
@@ -22,6 +23,7 @@ struct MainTabView: View {
             AlertFeedView(
                 settingsStore: settingsStore,
                 pushNotificationManager: pushNotificationManager,
+                bookmarkStore: bookmarkStore,
                 alertRepository: alertRepository,
                 regionCatalogProvider: regionCatalogProvider,
                 feedCache: feedCache,
@@ -35,6 +37,7 @@ struct MainTabView: View {
             NearbyAlertsView(
                 alertRepository: alertRepository,
                 subscribedRegions: settingsStore.rule.subscribedRegions,
+                bookmarkStore: bookmarkStore,
                 onSwitchToSettingsTab: {
                     selectedTab = .settings
                 }
@@ -47,7 +50,8 @@ struct MainTabView: View {
             AlertSearchView(
                 alertRepository: alertRepository,
                 regionCatalogProvider: regionCatalogProvider,
-                subscribedRegions: settingsStore.rule.subscribedRegions
+                subscribedRegions: settingsStore.rule.subscribedRegions,
+                bookmarkStore: bookmarkStore
             )
             .tabItem {
                 Label("통합 검색", systemImage: "magnifyingglass")

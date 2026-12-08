@@ -123,7 +123,8 @@ public struct SampleAlertRepository: AlertRepositoryProtocol {
             category: .fire,
             severity: .urgent,
             message: "[서울특별시청] 오늘 13:45 강남구 역삼동 인근 상가 건물 화재 발생. " +
-                "다량의 연기가 발생하고 있으며 주변 도로 교통통제 중이니 인근 주민은 창문을 닫고 우회 바랍니다.",
+                "다량의 연기가 발생하고 있으며 주변 도로 교통통제 중이니 인근 주민은 창문을 닫고 우회 바랍니다. " +
+                "대피소 안내(https://safekorea.go.kr) 확인 및 긴급 신고 119, 민원 문의 02-120",
             targetRegions: [
                 TargetRegion(
                     code: "1168010100",
@@ -226,7 +227,8 @@ public struct SampleAlertRepository: AlertRepositoryProtocol {
             category: .coldWave,
             severity: .safety,
             message: "[세종특별자치시청] 내일 아침 기온 급강하로 한파주의보 발효 예정. " +
-                "수도계량기 동파 방지 및 노약자 건강관리에 각별히 유의하시기 바랍니다.",
+                "수도계량기 동파 방지 및 노약자 건강관리에 각별히 유의하시기 바랍니다. " +
+                "한파 쉼터 안내 https://www.sejong.go.kr · 동파 신고 044-300-4949",
             targetRegions: [
                 TargetRegion(
                     code: "3611025000",
