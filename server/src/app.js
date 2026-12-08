@@ -160,6 +160,7 @@ export async function buildApp({
       fcmReceiverRepository: resolvedFcmReceiverRepository,
       safekoreaFcmClient: resolvedSafekoreaFcmClient,
       pushNotificationService,
+      alertsService: resolvedAlertsService,
       seedCredentialsFilePath: config.didimdolCredentialsFile,
       seedPersistentIdsFilePath: config.didimdolPersistentIdsFile,
       logger: app.log,

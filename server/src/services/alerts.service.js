@@ -7,6 +7,12 @@ const DEFAULT_CACHE_TTL_MS = 120_000;
 const MIN_FORCE_REFRESH_COOLDOWN_MS = 10_000;
 const MAX_HISTORICAL_MONTHS_PER_SEARCH = 6;
 const MAX_CACHED_HISTORICAL_MONTHS = 24;
+const PROVISIONAL_ALERT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const PROVISIONAL_MESSAGE_MATCH_WINDOW_MS = 60 * 60 * 1000;
+
+function normalizeMessageForMatching(message) {
+  return normalizeComparisonText(message).replace(/\s+/g, '');
+}
 
 function sortAlertsNewestFirst(alertsList) {
   return [...alertsList].sort((left, right) => {
@@ -137,6 +143,39 @@ export class AlertsService {
     return this.#inFlightSyncPromise;
   }
 
+  // 실시간 푸시 수신 직후처럼 결과를 기다리지 않는 호출부를 위한 강제 동기화입니다.
+  requestBackgroundSync() {
+    if (!this.safetyDataClient.isConfigured()) {
+      return;
+    }
+    this.syncRecentAlerts({ force: true }).catch((syncError) => {
+      this.logger?.warn?.(
+        { err: syncError },
+        'Background SafetyData synchronization failed; retaining cached alerts',
+      );
+    });
+  }
+
+  /**
+   * 실시간 푸시로 받은 재난문자를 임시 알림으로 캐시에 올려, 공공 API 반영 전에도 목록·상세 조회가 되게 합니다.
+   * 같은 일련번호의 정식 데이터가 동기화되면 그 데이터로 교체됩니다.
+   */
+  async registerRealtimeAlert(pushAlert) {
+    await this.#loadDiskSnapshotOnce();
+
+    const provisionalAlert = this.parserService.parseRealtimePushAlert({
+      ...pushAlert,
+      receivedAt: this.nowProvider(),
+    });
+    if (!provisionalAlert || this.cachedAlertsById.has(provisionalAlert.id)) {
+      return false;
+    }
+
+    this.cachedAlertsById.set(provisionalAlert.id, provisionalAlert);
+    this.sortedRecentAlerts = sortAlertsNewestFirst(this.cachedAlertsById.values());
+    return true;
+  }
+
   async listRecentAlerts({
     limit = 100,
     offset = 0,
@@ -239,6 +278,7 @@ export class AlertsService {
       );
 
       const mergedById = new Map(this.cachedAlertsById);
+      const syncedOfficialAlerts = [];
       for (let idx = 0; idx < targetYearMonths.length; idx += 1) {
         const yearMonth = targetYearMonths[idx];
         const parsedForMonth = [];
@@ -247,15 +287,18 @@ export class AlertsService {
           if (parsedAlert) {
             mergedById.set(parsedAlert.id, parsedAlert);
             parsedForMonth.push(parsedAlert);
+            syncedOfficialAlerts.push(parsedAlert);
           }
         }
         this.#storeHistoricalMonthSlice(yearMonth, parsedForMonth);
         this.syncedMonths.add(yearMonth);
       }
 
+      const completedDate = this.nowProvider();
+      this.#pruneProvisionalAlerts(mergedById, syncedOfficialAlerts, completedDate.getTime());
+
       this.cachedAlertsById = mergedById;
       this.sortedRecentAlerts = sortAlertsNewestFirst(mergedById.values());
-      const completedDate = this.nowProvider();
       this.lastSyncedAtMs = completedDate.getTime();
       this.lastSyncedAtIso = completedDate.toISOString();
 
@@ -277,6 +320,31 @@ export class AlertsService {
         };
       }
       throw syncError;
+    }
+  }
+
+  // 일련번호가 같은 임시 알림은 정식 데이터가 이미 덮어쓴 상태입니다. 여기서는 일련번호가 다르게 반영돼
+  // 목록에 중복으로 남을 수 있는 임시 알림(같은 본문의 정식 알림이 있거나 보존 기간이 지난 것)을 정리합니다.
+  #pruneProvisionalAlerts(alertsById, officialAlerts, nowMs) {
+    for (const cachedAlert of [...alertsById.values()]) {
+      if (!cachedAlert.isProvisional) {
+        continue;
+      }
+
+      const isExpired = nowMs - cachedAlert.issuedAtMs > PROVISIONAL_ALERT_MAX_AGE_MS;
+      const hasOfficialCounterpart =
+        !isExpired &&
+        officialAlerts.some(
+          (officialAlert) =>
+            Math.abs(officialAlert.issuedAtMs - cachedAlert.issuedAtMs) <=
+              PROVISIONAL_MESSAGE_MATCH_WINDOW_MS &&
+            normalizeMessageForMatching(officialAlert.message) ===
+              normalizeMessageForMatching(cachedAlert.message),
+        );
+
+      if (isExpired || hasOfficialCounterpart) {
+        alertsById.delete(cachedAlert.id);
+      }
     }
   }
 
