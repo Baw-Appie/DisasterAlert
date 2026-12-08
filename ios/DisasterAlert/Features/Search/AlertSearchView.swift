@@ -3,12 +3,14 @@ import SwiftUI
 struct AlertSearchView: View {
     @State private var viewModel: AlertSearchViewModel
     let subscribedRegions: [SubscribedRegion]
+    var bookmarkStore: AlertBookmarkStore
     private let filterService = AlertFilterService()
 
     init(
         alertRepository: AlertRepositoryProtocol,
         regionCatalogProvider: RegionCatalogProviding,
-        subscribedRegions: [SubscribedRegion] = []
+        subscribedRegions: [SubscribedRegion] = [],
+        bookmarkStore: AlertBookmarkStore? = nil
     ) {
         self._viewModel = State(
             initialValue: AlertSearchViewModel(
@@ -17,6 +19,7 @@ struct AlertSearchView: View {
             )
         )
         self.subscribedRegions = subscribedRegions
+        self.bookmarkStore = bookmarkStore ?? AlertBookmarkStore()
     }
 
     var body: some View {
@@ -54,7 +57,8 @@ struct AlertSearchView: View {
                     matchedRegions: filterService.matchedSubscribedRegions(
                         for: selectedAlert,
                         in: subscribedRegions
-                    )
+                    ),
+                    bookmarkStore: bookmarkStore
                 )
             }
             .task {
@@ -217,9 +221,14 @@ struct AlertSearchView: View {
         Section {
             ForEach(viewModel.results) { alert in
                 NavigationLink(value: alert) {
-                    AlertRowView(alert: alert, matchedKeywords: [])
+                    AlertRowView(
+                        alert: alert,
+                        matchedKeywords: [],
+                        isBookmarked: bookmarkStore.isBookmarked(alert)
+                    )
                 }
                 .alertSeverityRowBackground(alert.severity)
+                .alertBookmarkSwipeAction(for: alert, in: bookmarkStore)
             }
 
             AlertPaginationFooter(
@@ -236,21 +245,28 @@ struct AlertSearchView: View {
                 }
             )
         } header: {
-            resultsHeader
-        }
-    }
-
-    /// 좁은 화면·큰 글자 크기에서는 제목과 건수 문구를 두 줄로 나눈다.
-    private var resultsHeader: some View {
-        let progressText = Text(
-            AlertPaginationText.progress(
+            SearchResultsHeaderView(
                 loadedCount: viewModel.pagination.loadedCount,
                 totalCount: viewModel.pagination.totalCount
+            )
+        }
+    }
+}
+
+private struct SearchResultsHeaderView: View {
+    let loadedCount: Int
+    let totalCount: Int
+
+    var body: some View {
+        let progressText = Text(
+            AlertPaginationText.progress(
+                loadedCount: loadedCount,
+                totalCount: totalCount
             )
         )
         .accessibilityIdentifier("searchPaginationProgressText")
 
-        return ViewThatFits(in: .horizontal) {
+        ViewThatFits(in: .horizontal) {
             HStack {
                 Text("검색 결과")
                 Spacer(minLength: 8)

@@ -3,6 +3,7 @@ import SwiftUI
 struct FeedRegionFilterBar: View {
     let subscribedRegions: [SubscribedRegion]
     @Binding var selectedRegionCode: String?
+    var showsContainerBackground = true
 
     private var isAllSelected: Bool {
         guard let selectedRegionCode else {
@@ -12,6 +13,18 @@ struct FeedRegionFilterBar: View {
     }
 
     var body: some View {
+        if showsContainerBackground {
+            chipScrollContent
+                .background(.bar)
+                .overlay(alignment: .bottom) {
+                    Divider()
+                }
+        } else {
+            chipScrollContent
+        }
+    }
+
+    private var chipScrollContent: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 chipButton(
@@ -36,10 +49,6 @@ struct FeedRegionFilterBar: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-        }
-        .background(.bar)
-        .overlay(alignment: .bottom) {
-            Divider()
         }
     }
 

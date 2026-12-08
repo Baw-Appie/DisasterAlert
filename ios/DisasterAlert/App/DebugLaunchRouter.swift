@@ -3,6 +3,8 @@ import SwiftUI
 
 enum DebugLaunchRoute: String {
     case feed
+    case bookmarks
+    case bookmarksEmpty
     case detail
     case pushDetail
     case settings
@@ -53,15 +55,39 @@ struct DebugLaunchRouteView: View {
             AlertFeedView(
                 settingsStore: makeSampleSettingsStore(developerModeEnabled: false),
                 pushNotificationManager: makeSamplePushManager(),
+                bookmarkStore: makeSampleBookmarkStore(seeded: true),
                 alertRepository: SampleAlertRepository(),
                 regionCatalogProvider: regionCatalogProvider,
                 deepLinkRouter: debugDeepLinkRouter,
                 initialSelectedRegionCode: DebugLaunchRoute.selectedRegionCodeArgument
             )
 
+        case .bookmarks:
+            AlertFeedView(
+                settingsStore: makeSampleSettingsStore(developerModeEnabled: false),
+                pushNotificationManager: makeSamplePushManager(),
+                bookmarkStore: makeSampleBookmarkStore(seeded: true),
+                alertRepository: SampleAlertRepository(),
+                regionCatalogProvider: regionCatalogProvider,
+                deepLinkRouter: debugDeepLinkRouter,
+                initialSection: .bookmarks
+            )
+
+        case .bookmarksEmpty:
+            AlertFeedView(
+                settingsStore: makeSampleSettingsStore(developerModeEnabled: false),
+                pushNotificationManager: makeSamplePushManager(),
+                bookmarkStore: makeSampleBookmarkStore(seeded: false),
+                alertRepository: SampleAlertRepository(),
+                regionCatalogProvider: regionCatalogProvider,
+                deepLinkRouter: debugDeepLinkRouter,
+                initialSection: .bookmarks
+            )
+
         case .detail:
             NavigationStack {
                 let sampleStore = makeSampleSettingsStore()
+                let sampleBookmarks = makeSampleBookmarkStore(seeded: true)
                 let filterService = AlertFilterService()
                 if let sampleAlert = SampleAlertRepository.sampleAlerts.first {
                     AlertDetailView(
@@ -73,7 +99,8 @@ struct DebugLaunchRouteView: View {
                         matchedKeywords: filterService.matchedIncludeKeywords(
                             for: sampleAlert,
                             in: sampleStore.rule.includeKeywords
-                        )
+                        ),
+                        bookmarkStore: sampleBookmarks
                     )
                 }
             }
@@ -218,6 +245,34 @@ struct DebugLaunchRouteView: View {
         let previewDefaults = UserDefaults(suiteName: "com.undefined.DisasterAlert.preview") ?? .standard
         return PushNotificationManager(
             tokenStore: UserDefaultsDeviceTokenStore(userDefaults: previewDefaults)
+        )
+    }
+
+    @MainActor
+    private func makeSampleBookmarkStore(seeded: Bool) -> AlertBookmarkStore {
+        guard seeded else {
+            return AlertBookmarkStore(repository: InMemoryAlertBookmarkRepository())
+        }
+        let sampleAlerts = SampleAlertRepository.sampleAlerts
+        var entries: [BookmarkedAlert] = []
+        if let first = sampleAlerts.first {
+            entries.append(
+                BookmarkedAlert(
+                    alert: first,
+                    bookmarkedAt: Date(timeIntervalSince1970: 1_796_400_000)
+                )
+            )
+        }
+        if let parentsAlert = sampleAlerts.first(where: { $0.id == "MD101-2026-112403" }) {
+            entries.append(
+                BookmarkedAlert(
+                    alert: parentsAlert,
+                    bookmarkedAt: Date(timeIntervalSince1970: 1_796_399_000)
+                )
+            )
+        }
+        return AlertBookmarkStore(
+            repository: InMemoryAlertBookmarkRepository(initialBookmarks: entries)
         )
     }
 }

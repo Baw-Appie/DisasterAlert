@@ -6,6 +6,7 @@ import SwiftUI
 /// 포함된 서버 상세로 교체한다. 조회에 실패하면 푸시 내용을 유지하고 상단에 출처를 안내한다.
 struct PushAlertDetailView: View {
     @State private var viewModel: PushAlertDetailViewModel
+    var bookmarkStore: AlertBookmarkStore
     private let matchedRegions: (DisasterAlert) -> [SubscribedRegion]
     private let matchedKeywords: (DisasterAlert) -> [IncludeKeyword]
 
@@ -16,9 +17,11 @@ struct PushAlertDetailView: View {
         request: AlertDeepLinkRequest,
         alertRepository: AlertRepositoryProtocol,
         regionCatalogProvider: RegionCatalogProviding,
+        bookmarkStore: AlertBookmarkStore? = nil,
         matchedRegions: @escaping (DisasterAlert) -> [SubscribedRegion] = { _ in [] },
         matchedKeywords: @escaping (DisasterAlert) -> [IncludeKeyword] = { _ in [] }
     ) {
+        self.bookmarkStore = bookmarkStore ?? AlertBookmarkStore()
         self.matchedRegions = matchedRegions
         self.matchedKeywords = matchedKeywords
         self._viewModel = State(
@@ -35,11 +38,12 @@ struct PushAlertDetailView: View {
             alert: viewModel.alert,
             matchedRegions: matchedRegions(viewModel.alert),
             matchedKeywords: matchedKeywords(viewModel.alert),
-            sourceNotice: sourceNotice
+            sourceNotice: sourceNotice,
+            bookmarkStore: bookmarkStore
         )
-            .task {
-                await viewModel.loadServerDetailIfNeeded()
-            }
+        .task {
+            await viewModel.loadServerDetailIfNeeded()
+        }
     }
 
     private var sourceNotice: AlertDetailSourceNotice? {

@@ -8,12 +8,47 @@ struct AlertDetailSourceNotice: Equatable {
 
 struct AlertDetailView: View {
     let alert: DisasterAlert
-    var matchedRegions: [SubscribedRegion] = []
-    var matchedKeywords: [IncludeKeyword] = []
-    var sourceNotice: AlertDetailSourceNotice?
+    let matchedRegions: [SubscribedRegion]
+    let matchedKeywords: [IncludeKeyword]
+    let sourceNotice: AlertDetailSourceNotice?
+    var bookmarkStore: AlertBookmarkStore
+
+    init(
+        alert: DisasterAlert,
+        matchedRegions: [SubscribedRegion] = [],
+        matchedKeywords: [IncludeKeyword] = [],
+        sourceNotice: AlertDetailSourceNotice? = nil,
+        bookmarkStore: AlertBookmarkStore? = nil
+    ) {
+        self.alert = alert
+        self.matchedRegions = matchedRegions
+        self.matchedKeywords = matchedKeywords
+        self.sourceNotice = sourceNotice
+        self.bookmarkStore = bookmarkStore ?? AlertBookmarkStore()
+    }
 
     private var hasMatchBadges: Bool {
         !matchedRegions.isEmpty || !matchedKeywords.isEmpty
+    }
+
+    private var isBookmarked: Bool {
+        bookmarkStore.isBookmarked(alert)
+    }
+
+    private var shareHeaderLine: String {
+        AlertShareFormatter.headerLine(for: alert, matchedRegions: matchedRegions)
+    }
+
+    private var shareText: String {
+        AlertShareFormatter.shareText(for: alert, matchedRegions: matchedRegions)
+    }
+
+    private var attributedMessage: AttributedString {
+        var attributed = AlertMessageLinkFormatter.makeAttributedString(from: alert.message)
+        for run in attributed.runs where run.link != nil {
+            attributed[run.range].underlineStyle = .single
+        }
+        return attributed
     }
 
     var body: some View {
@@ -41,10 +76,12 @@ struct AlertDetailView: View {
                         )
                     }
 
-                    Text(alert.message)
+                    Text(attributedMessage)
                         .font(.body)
                         .lineSpacing(4)
+                        .tint(.blue)
                         .textSelection(.enabled)
+                        .accessibilityIdentifier("alertDetailMessageText")
                 }
                 .padding(.vertical, 4)
             }
@@ -99,6 +136,34 @@ struct AlertDetailView: View {
         }
         .navigationTitle("안전 알림 상세")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button {
+                    bookmarkStore.toggleBookmark(for: alert)
+                } label: {
+                    Label(
+                        isBookmarked ? "보관 해제" : "보관함에 저장",
+                        systemImage: isBookmarked ? "bookmark.fill" : "bookmark"
+                    )
+                }
+                .accessibilityIdentifier("alertDetailBookmarkButton")
+                .accessibilityLabel(isBookmarked ? "보관함에서 제거" : "보관함에 저장")
+
+                ShareLink(
+                    item: shareText,
+                    preview: SharePreview(shareHeaderLine)
+                ) {
+                    Label("가족 공유", systemImage: "square.and.arrow.up")
+                }
+                .accessibilityIdentifier("alertDetailShareButton")
+            }
+        }
+        .onAppear {
+            bookmarkStore.refreshAlertSnapshotIfBookmarked(alert)
+        }
+        .onChange(of: alert) { _, updatedAlert in
+            bookmarkStore.refreshAlertSnapshotIfBookmarked(updatedAlert)
+        }
     }
 
     private func sourceNoticeRow(_ notice: AlertDetailSourceNotice) -> some View {
