@@ -34,7 +34,11 @@
 | `2026-12-03` | 맞춤 알림 피드 로컬 캐싱 및 오프라인 보기 배너 (`#17`) | 코딩 에이전트 + 단위 테스트 (`AlertFeedCacheTests`) | 원자적 JSON 파일 캐시(`FileAlertFeedCache`)와 서버 `syncedAt` 전달 경로를 설계하고 콜드 스타트·새로고침 실패·복구 시나리오를 테스트 주도 검증 | 네트워크 장애 시에도 최근 재난문자 오프라인 열람 및 마지막 동기화 시각 안내 구현 |
 | `2026-12-04` | 안전디딤돌 FCM 실시간 수신 및 기기별 APNs 재배포 (`#25`) | 코딩 에이전트 + PostgreSQL/Prisma 7 통합 테스트 | `push-receiver-v2` 단일 FCM 수신과 Prisma 7 영속화(`FcmReceiverRepository`), 포함 우선(`include_and_exclude`)·위급재난 예외·일반구 매칭 푸시 필터 엔진 구현 및 단위/통합 테스트 검증 | 인앱 피드와 동일한 도메인 정책을 유지하는 실시간 푸시 재배포 파이프라인 완성 |
 | `2026-12-05` | iOS APNs 기기 등록 및 필터 설정 자동 동기화 (`#27`) | 코딩 에이전트 + `ios-simulator-skill` 검증 + 단위 테스트 | `embedded.mobileprovision` 기반 APNs 환경 자동 판별, 10자리→5자리 법정동코드 매핑, 350ms 디바운스·시퀀스 번호 동기화 관리자 구현 및 시뮬레이터 상태 UI 검증 | 설정 변경 시 서버와 안전하게 동기화되는 APNs 등록 흐름 및 경계값 테스트 스위트 2종 확보 |
+| `2026-12-06` | iOS 운영 서버 주소 적용 및 개발자 모드 분리 (`#29`) | 코딩 에이전트 + `SwiftLint --strict` + `xcodebuild test` + iOS Simulator(`simctl`) 캡처 검증 | 기본 서버를 운영 주소로 바꾸면서 "디버그 UI만 숨기면 예전에 저장한 로컬 주소로 요청이 계속 나가는" 경로를 찾아 `APIConfigurationTests`(개발자 모드 게이트·주소 정규화·토글 영속화 3개)로 고정하고, 운영 서버 실데이터 목록·일반 설정(개발자 모드 꺼짐)·개발자 모드 켜짐 화면 3종을 시뮬레이터 캡처로 확인 | 일반 사용자는 별도 설정 없이 운영 서버에 연결되고, 개발자 모드를 끄면 로컬 테스트 주소가 남아 있어도 운영 서버로 자동 복귀 |
 | `2026-12-07` | 관심 지역 별칭·생활권 배지 및 빠른 필터 칩 (`#31`) | 코딩 에이전트 + `ios-simulator-skill` 검증 | `SubscribedRegion` 별칭 모델 확장, 피드 빠른 필터 바·배지 컴포넌트 구현 및 시뮬레이터 다중 화면 검증 | 다중 생활권(우리 집·부모님 댁 등)을 한눈에 구분하고 즉시 전환하는 UX 고도화 |
+| `2026-12-07` | 푸시 알림 탭 → 재난문자 상세 딥링크 (`#33`) | 코딩 에이전트 + SwiftLint 공식 Docker 이미지(`0.59.1`, `--strict`) + Linux Swift 툴체인 단위 테스트 | 서버 payload 필드(`smsTrsmSn`·`bAddrCd`)와 단건 조회 라우트를 근거로 "서버 상세 조회 → 없으면 payload 폴백" 상태 전이를 설계. Mac이 없는 환경이라 Foundation 계층(도메인·네트워크·라우터·뷰모델)만 임시 SwiftPM 패키지로 묶어 단위 테스트 21개를 실행하고, Xcode 빌드가 필요한 SwiftUI 파일은 PR에 미검증 항목으로 명시 | 콜드 스타트를 포함한 알림 탭 → 맞춤 알림 탭 전환 → 상세 진입 흐름 구현, 서버에 아직 없는 재난문자도 푸시 내용으로 표시하는 상태 전이를 단위 테스트로 고정 (실제 푸시 탭 확인은 PR 시점 미완료, 아래 사례 #8) |
+| `2026-12-08` | 상세 화면 가족 공유·북마크 보관함·본문 자동 링크 (`#35`) | 코딩 에이전트 + `SwiftLint --strict` + `xcodebuild test` + iOS Simulator(`simctl`) 캡처 검증 | 이슈 #35·PR #36에 오탐 반례(`119번길`·`119명`·`110mm`·날짜·시각)와 `en_US` 로케일 문제를 정리하고, 오탐 반례는 `AlertMessageLinkFormatterTests` 3개 테스트(`AlertDetailFeaturesTests.swift` 전체 7개 중)의 입력·기대값으로 고정. `DebugLaunchRoute`(`detail`·`feed`·`bookmarks`·`bookmarksEmpty`)로 4개 상태를 렌더링해 캡처 검토 | 로케일과 무관하게 국내 전화번호·URL을 링크로 표시하고 오프라인 보관함 구현, 캡처 검토로 Large Title 가림 결함 교정 |
+| `2026-12-08` | 실시간 푸시 수신 직후 `AlertsService` 임시 캐시 연동 (`#37`) | 코딩 에이전트 + `pnpm lint`·`pnpm test`(`buildApp` + `app.inject` 통합 시나리오) + GitHub Actions CI | 에이전트가 기존 수신기·파서·지역 카탈로그·iOS 폴백 코드를 먼저 읽고 `#33`부터 남아 있던 미검증 전제(`smsTrsmSn` = 공공 API `SN`)를 설계에 반영해 정리 규칙을 추가했고, 시계를 주입한 통합 테스트로 "수신 → 즉시 200 → 정식 교체 → 중복 제거 → 만료" 수명 주기를 고정 | 푸시 직후 탭해도 상세 200·목록 최상단 노출, 공공 API 반영 시 정식 데이터로 자동 교체 (서버 테스트 35개 중 34개 통과, DB 통합 1개는 환경상 건너뜀) |
 
 ---
 
@@ -67,6 +71,9 @@
 ---
 
 ## 4. 누적 트러블슈팅 로그
+
+> **발표용 대표 난관**: [사례 #8] 실시간 푸시(FCM)와 공공 API(`DSSP-IF-00247`)의 반영 시차 해소 (`#33` + `#37`)
+> 같은 재난문자가 서로 다른 두 경로(실시간 푸시 / 공공 API 조회)로 서로 다른 시점에 들어와 "푸시를 탭하면 상세가 없다(404)"는 구조적 빈틈이 있었고, 이를 iOS 폴백 상세와 서버 임시 알림 캐시(`isProvisional`)의 두 겹 구조로 메우고 통합 테스트로 수명 주기를 고정한 과정입니다(실제 FCM·공공 API 종단 검증은 남은 과제).
 
 ### [사례 #1] `code.go.kr` 법정동코드 파싱 시 세종특별자치시(`3611000000`) 누락 교정 (2026-11-26)
 
@@ -102,7 +109,7 @@
    - 서버 `RegionCatalogService`와 iOS `AlertFilterService` 양쪽에 일반구 상위 시(`수원시` ↔ `수원시 영통구`) 계층 매칭 및 전국 발령(`targetRegions` 빈 배열) 매칭을 추가함.
 
 4. **검증 결과 및 배운 점**
-   - 서버 `safety-data-parser.service.test.js`·`alerts.routes.test.js` 및 iOS `SafetyDataAPIDecodingTests`에 해당 경계 케이스 단위 테스트를 추가하여 재발을 방지함.
+   - 서버 `safety-data-parser.service.test.js`·`alerts.routes.test.js` 및 iOS `SafetyDataAPIDecodingTests`(`#29`에서 `AlertAPIDecodingTests`로 이름 변경)에 해당 경계 케이스 단위 테스트를 추가하여 재발을 방지함.
 
 ### [사례 #3] 목록 페이지네이션 비동기 취소(`Task.isCancelled`) 오탐 및 좁은 화면 헤더·하단 행 레이아웃 수정 (2026-12-02, 관련 이슈/PR: #15 / PR #16)
 
@@ -122,7 +129,7 @@
    - 주변 알림·검색 결과 헤더에는 `ViewThatFits`를 적용해 공간이 부족할 때 자동으로 2줄 배치되도록 전환했고, 하단 진행 문구 색상을 시스템 보조 회색으로 고정하며 맞춤 알림 요약을 `"불러온 최근 알림 M / N건 (필터 적용 전)"`으로 명확화함.
 
 4. **검증 결과 및 배운 점**
-   - `AlertPaginationTests`에 취소 처리·세대 경합·실패 후 마지막 성공 조건 유지 테스트를 추가하고 `SafetyDataAPIDecodingTests`의 검색 페이징 쿼리 테스트를 복원함(`545e6d2`).
+   - `AlertPaginationTests`에 취소 처리·세대 경합·실패 후 마지막 성공 조건 유지 테스트를 추가하고 `SafetyDataAPIDecodingTests`(현 `AlertAPIDecodingTests`)의 검색 페이징 쿼리 테스트를 복원함(`545e6d2`).
    - 비동기 UI 상태 관리에서는 "요청 취소"와 "실제 네트워크 오류"를 반드시 분리해야 하며, 시뮬레이터 시각 검토가 정적 테스트로 잡히지 않는 대비·줄바꿈 결함을 조기에 걸러준다는 점을 확인함.
 
 ### [사례 #4] 오프라인 캐시 복원 시 `syncedAt` 동기화 시각 보존 및 오프라인 추가 페이지네이션 충돌 차단 (2026-12-03, 관련 이슈/PR: #17 / PR #18)
@@ -183,3 +190,128 @@
 4. **검증 결과 및 배운 점**
    - `DeviceRegistrationTests`와 `PushNotificationManagerTests` 2개 테스트 스위트를 추가해 환경 판별·법정동코드/키워드 경계값·권한 거부·토큰 갱신·디바운스 동기화 흐름을 검증함.
    - 클라이언트와 서버가 동일한 도메인 규칙을 공유하더라도 코드 자리수·레이트 리밋·실행 환경 같은 경계 계약은 전용 매퍼와 단위 테스트로 명시적으로 고정해야 운영 오류를 예방할 수 있음을 체득함.
+
+### [사례 #7] 개발자 모드를 꺼도 남아 있던 커스텀 서버 주소 차단 및 주소 정규화·APNs 재등록 연동 (2026-12-06, 관련 이슈/PR: #29 / PR #30)
+
+1. **상황 및 마주친 문제**
+   - iOS 기본 서버를 로컬 `http://127.0.0.1:3000`에서 운영 서버 `https://disasteralert.appie.dev`로 바꾸고, 서버 주소 편집·APNs 상태 같은 디버그 기능을 일반 설정에서 숨겨 `개발자 모드` 화면(`DeveloperSettingsView`)으로 옮기는 작업이었음.
+   - 기존 `APIConfiguration.currentBaseURL()`은 UserDefaults에 저장된 커스텀 주소를 조건 없이 최우선으로 사용했음. 화면만 숨기면 개발자 모드를 끈 뒤에도 예전에 테스트용으로 저장한 `127.0.0.1:3000`으로 요청이 계속 나가고, 일반 설정에는 서버 주소가 보이지 않아 원인을 찾기도 어려운 상태가 됨.
+   - 이슈 #29 예외 케이스로 주소 끝 `/` 유무에 관계없이 엔드포인트 결합과 주소 비교가 일관되어야 한다는 요구도 있었음.
+
+2. **AI의 초기 제안과 틀렸던 지점**
+   - 기록상 AI 오답으로 확인된 사례는 아님. PR #30 작성 과정에서 "UI만 숨기는 방식"의 위험을 발견해 설계에 반영함.
+
+3. **원인 분석 및 해결 과정**
+   - 원인은 커스텀 주소의 **적용 여부**가 **화면 노출 여부**와 분리되어 있지 않았던 것임.
+   - `currentBaseURL(userDefaults:environment:)`가 `isDeveloperModeEnabled(...)`일 때만 커스텀 주소를 읽도록 바꾸고, 우선순위를 `개발자 모드의 커스텀 주소 → DISASTER_ALERT_API_BASE_URL 환경변수 → Info.plist(DisasterAlertAPIBaseURL) → 운영 기본값`으로 정리함. 커스텀 주소 키도 `...customAPIBaseURL.v1`로 새로 둠.
+   - `validatedHTTPURL(from:)`로 모든 주소 입력을 같은 규칙(`http`/`https` 스킴, 비어 있지 않은 host, 끝 `/` 제거)으로 검증·정규화하고, 저장할 때도 정규화된 값을 저장해 `https://…/`와 `https://…`를 같은 서버로 취급함.
+   - 개발자 모드 토글·주소 저장·기본값 복원 시 `pushNotificationManager.syncNow(rule:force: true)`를 호출함. `SyncedDeviceRecord`가 직전 동기화 서버 주소(`baseURL`)를 기억하므로, 실제 서버가 바뀌면 바뀐 서버에 APNs 기기 등록이 다시 이루어짐.
+
+4. **검증 결과 및 배운 점**
+   - `APIConfigurationTests`에 3개 테스트를 추가함: 개발자 모드가 꺼져 있으면 저장된 로컬 주소가 있어도 운영 서버를 반환하고 켜면 정규화된 로컬 주소를 반환하는지, 끝 `/` 정규화와 `ftp://`·잘못된 주소 거부, `SettingsStore` 토글 영속화. 테스트는 `environment: [:]`와 UUID suite UserDefaults를 주입해 실행 환경과 분리함.
+   - 디버그 기능은 화면에서 숨기는 것만으로 끝나지 않으며, 그 설정이 실제 요청 경로에 미치는 영향까지 같은 플래그로 함께 차단해야 함을 확인함.
+
+### [사례 #8] ★ 실시간 푸시(FCM)와 공공 API(`DSSP-IF-00247`)의 반영 시차 해소 — 폴백 상세(`#33`) → 서버 임시 알림 캐시(`isProvisional`, `#37`) (2026-12-07 ~ 12-08, 관련 이슈/PR: #33 / PR #34, #37 / PR #38)
+
+1. **상황 및 마주친 문제**
+   - 서버는 같은 재난문자를 두 경로로 받음. **(a) 조회·검색용**: 공공 API `DSSP-IF-00247`을 동기화하는 `AlertsService`(캐시 TTL 120초). **(b) 실시간 푸시용**: 안전디딤돌 FCM 스트림을 받아 기기별 필터 후 APNs로 재배포하는 `DidimdolPushReceiverService`(`#25`).
+   - `#33`에서 푸시 알림을 탭하면 payload의 `smsTrsmSn`으로 `GET /api/alerts/:id` 상세를 조회하도록 구현함. 그런데 FCM은 발령 즉시 도착하는 반면 공공 API에는 같은 문자가 늦게 반영되어, **푸시를 받은 직후 탭하면 서버 캐시에 해당 문자가 없어 404**가 남.
+   - 게다가 FCM의 `smsTrsmSn`과 공공 API의 `SN`이 같은 번호인지 저장소 안에서 확인할 근거가 없었음. 서버 조회만 믿으면 상세 화면이 빈 화면이나 오류 화면이 될 위험이 있었음.
+   - 코드 구조상 `#33` 폴백만으로는 푸시 직후 탭하면 상세가 "서버에서 아직 이 재난문자를 찾을 수 없어 푸시로 받은 내용을 표시합니다." 안내로 열리고, 맞춤 피드 상단에도 해당 문자가 바로 보이지 않을 것으로 분석됨(`#33`은 Linux 환경에서 작업해 실제 푸시 탭으로는 확인하지 못함). 원인은 수신기(`DidimdolPushReceiverService`)와 조회 캐시(`AlertsService`)가 서버 안에서 서로 연결되어 있지 않은 구조였음.
+
+   ```mermaid
+   sequenceDiagram
+       participant FCM as 안전디딤돌 FCM
+       participant RX as DidimdolPushReceiverService
+       participant AS as AlertsService 캐시
+       participant API as 공공 API DSSP-IF-00247
+       participant APP as iOS 앱
+       FCM->>RX: 재난문자 푸시 (smsTrsmSn, bAddrCd)
+       RX->>AS: registerRealtimeAlert - 임시 알림(isProvisional) 등록
+       RX-->>AS: requestBackgroundSync (기다리지 않는 강제 동기화)
+       RX->>APP: 기기별 필터 적용 후 APNs 재배포
+       APP->>AS: 알림 탭 - GET /api/alerts/:id
+       AS-->>APP: 200 임시 알림 (임시 캐시 도입 전에는 404 - iOS 폴백 상세)
+       API-->>AS: 공공 API 반영 후 동기화 - 같은 SN이면 정식 데이터로 교체
+       Note over AS: SN이 달라도 1시간 안에 본문이 같은 정식 알림이 있으면 임시 알림 삭제, 24시간이 지나면 만료
+   ```
+
+2. **AI의 초기 제안과 틀렸던 지점**
+   - **초기 개선안의 빈틈** *(AI 오답이 아니라 작업 시작 시 사람이 전달한 개선안을 AI가 보완한 사례)*: `#37` 개선안은 "수신 직후 강제 동기화(`syncRecentAlerts({ force: true })`)"와 "`smsTrsmSn` 기반 임시 알림을 캐시에 올렸다가 다음 동기화 때 정식 데이터로 덮어쓰기"였음. 덮어쓰기는 `smsTrsmSn` = `SN`이라는 검증되지 않은 전제에 기대고 있어, 두 값이 다르면 임시 알림이 정식 알림과 함께 피드에 **중복으로 남거나 영원히 남는** 빈틈이 있었음. 코딩 에이전트가 기존 코드를 읽고 이 전제를 짚어 요청에 없던 정리 규칙 두 가지(본문 일치·보존 기간)를 추가함.
+   - **AI 구현 오류 (지역 해석)**: 에이전트의 첫 `#resolvePushTargetRegions` 구현은 푸시의 5자리 `bAddrCd`를 그대로 `lookupRegionByCode`에 넘겼음. 이 함수는 5자리 입력이면 정확히 일치하는 시·군·구만 찾고 시·도 단위로 대체하지 않아, 카탈로그에 없는 시·군·구 코드의 지역 정보가 버려짐. 테스트를 실행하기 전 자체 검토에서 10자리(`${code}00000`) 조회로 바꿔 시·도 대체가 동작하도록 교정함.
+   - **도메인 함정**: 이 프로젝트에서 `targetRegions: []`는 "전국 발령"을 뜻함. 지역을 하나도 해석하지 못한 푸시를 빈 배열로 등록하면 그 임시 알림이 모든 지역의 조회와 맞춤 피드에 노출됨. 설계 단계에서 이를 짚어 "해석 실패 = 등록하지 않음"으로 정함.
+
+3. **원인 분석 및 해결 과정**
+   - **원인**: 두 채널의 데이터 원천·반영 시점·식별자 체계가 다른데, 서버 안에 둘을 잇는 지점이 없었음.
+   - **1단계 — iOS 폴백 상세 (`#33`, 최종 방어선)**
+     - `PushAlertDetailViewModel`이 화면을 열자마자 `PushAlertFallbackBuilder`로 payload 기반 상세를 먼저 표시함. 등급은 제목의 `[위급재난]`/`[긴급재난]` 표기로, 분류·발송 기관은 서버 파서와 같은 규칙으로, 지역은 `bAddrCd`를 시·군·구 코드와 매칭해 정함.
+     - 이어서 `fetchAlertDetail(id:)`가 성공하면 서버 상세로 교체하고, 404는 `RemoteAlertRepository`에서 `nil`로 바꿔 `.pushPayloadFallback(reason:)` 상태와 상단 `AlertDetailSourceNotice` 안내로 표시함. 일련번호가 없거나 `serverLookupId` 검증(1~64자, 영숫자·`-_.`)에 실패하면 조회 자체를 생략함.
+     - 앱이 종료된 상태(콜드 스타트)에서 탭해도 동작하도록 `AlertDeepLinkRouter`를 앱 델리게이트가 소유하게 해, SwiftUI 화면이 그려지기 전에 온 탭 이벤트도 `pendingRequest`에 보관했다가 한 번만 소비함.
+   - **2단계 — 서버 임시 알림 캐시 (`#37`)**
+     - ① 수신기가 **APNs 재배포보다 먼저** `#publishToAlertsCache`를 await해, 사용자가 푸시를 받기 전에 캐시가 준비되게 함. `registerRealtimeAlert`는 `parseRealtimePushAlert`로 `isProvisional: true` 임시 알림을 만들고(발령 시각은 서버 수신 시각), 같은 id가 이미 있으면 등록하지 않음(정식 데이터 우선).
+     - ② `requestBackgroundSync()`로 기다리지 않는 강제 동기화를 요청함(기존 10초 쿨다운 유지, API 키가 없으면 생략). 같은 id의 정식 행이 들어오면 동기화 병합 과정에서 임시 알림을 그대로 덮어씀.
+     - ③ 식별자가 다를 때를 대비해 `#pruneProvisionalAlerts`가 동기화 성공 시마다 정리함: 발령 시각 ±1시간(`PROVISIONAL_MESSAGE_MATCH_WINDOW_MS`) 안에 공백을 없앤 본문이 같은 정식 알림이 있으면 삭제하고, 24시간(`PROVISIONAL_ALERT_MAX_AGE_MS`)이 지난 임시 알림도 삭제함.
+     - ④ 지역은 `00000`이 있으면 `[]`(명시적 전국), 나머지는 10자리로 조회해 시·도 대체를 활용하고, 하나도 해석하지 못하면 `null`을 돌려 임시 알림을 만들지 않음. 이 경우에도 APNs 재배포는 그대로 진행되고 iOS는 1단계 폴백으로 내용을 보여 줌.
+     - ⑤ 응답과 디스크 스냅샷이 같은 `serializeAlert`를 쓰므로 임시 알림에만 `isProvisional: true`가 붙고 정식 알림의 응답 형식은 바뀌지 않음. iOS는 모르는 필드를 무시하므로 **앱 수정 없이** 서버 배포만으로 적용됨.
+     - ⑥ 캐시 반영이 실패해도 경고 로그만 남기고 APNs 재배포는 막지 않음(푸시 전달이 최우선).
+
+4. **검증 결과 및 배운 점**
+   - iOS `PushAlertDeepLinkTests`(16개)가 상태 전이를 고정함: `testReplacesFallbackWithServerDetail`, `testKeepsPayloadFallbackWhenServerHasNoMatchingAlert`, `testKeepsPayloadFallbackWhenNetworkFails`, `testSkipsServerLookupWhenSerialNumberIsMissing`, `testFetchAlertDetailReturnsNilForNotFound`, `testServerLookupIdRejectsUnsafeOrTooLongIdentifiers`, `testPendingRequestIsConsumedOnceWhileLatestRequestIDRemains` 등.
+   - 서버 `alerts.routes.test.js`의 `serves a realtime push alert immediately and replaces it once DSSP-IF-00247 catches up`가 시계(`nowProvider`)와 모의 공공 API를 주입해 전체 수명 주기를 검증함: 푸시 수신 직후 상세 200·`isProvisional: true`·지역 목록 노출 → 같은 `SN` 정식 행 반영 시 정식 데이터로 교체 → 일련번호가 다르고 공백만 다른 같은 본문은 중복 제거 → 25시간 경과 후 목록 제외·상세 404.
+   - `safety-data-parser.service.test.js`의 `builds a provisional alert from a realtime push and refuses payloads it cannot place`가 시·도 대체, `00000` 전국 처리, 일련번호 누락·해석 불가 지역의 `null` 반환을 고정함. 서버 테스트 35개 중 34개 통과(PostgreSQL 통합 1개는 로컬 `TEST_DATABASE_URL` 부재로 건너뜀), CI 통과.
+   - **남은 한계**: `smsTrsmSn` = `SN` 여부와 실제 안전디딤돌 FCM·공공 API를 이용한 종단 검증은 아직 하지 않음. 식별자가 실제로 다르면 임시 알림이 정리된 뒤 푸시 탭 상세는 다시 iOS 폴백으로 표시됨. 임시 알림은 동기화가 성공할 때만 디스크에 저장되므로 공공 API 장애 중 서버가 재시작되면 그 사이 받은 임시 알림은 사라짐.
+   - **배운 점**: 실시간 스트림과 배치형 공공 API는 같은 재난문자라도 반영 시점이 다르므로, 클라이언트는 받은 payload만으로도 의미 있는 화면을 그릴 수 있어야 하고 서버는 임시 데이터를 명시적 플래그로 구분해 정식 데이터와 수렴시키는 경로를 두어야 함. "같은 키로 덮어쓰기"만 믿지 말고 내용 대조와 보존 기간이라는 이중 안전장치를 두며, 빈 값에 도메인 의미(전국)가 실린 모델에서는 해석 실패를 `null` 같은 별도 신호로 구분해야 함. 확인하지 못한 전제는 PR 본문에 리뷰 확인 요청으로 남김.
+
+### [사례 #9] PR #32(`#31`)와 rebase 중 AI가 충돌 표시를 남긴 채 스테이징한 오류 및 병합 후 `type_body_length` 위반 교정 (2026-12-07, 관련 이슈/PR: #33 / PR #34)
+
+1. **상황 및 마주친 문제**
+   - `#33` PR을 올리기 직전 PR #32(`#31` 관심 지역 별칭·빠른 필터)가 먼저 `main`에 병합되어, 최신 `origin/main`으로 rebase하자 `AlertDetailView`·`AlertFeedView`에서 충돌이 남.
+   - 작업 환경이 Linux여서 Xcode 컴파일로 남은 오류를 잡을 수 없었음.
+
+2. **AI의 초기 제안과 틀렸던 지점**
+   - 코딩 에이전트가 `AlertDetailView` 충돌만 해결하고, `AlertFeedView.init` 파라미터의 충돌 표시(`<<<<<<< HEAD` … `>>>>>>>`)가 남은 상태로 파일을 스테이징함.
+   - 별개로, `#31`(PR #32)이 추가한 DEBUG 피드 경로(`DebugLaunchRouter`)의 `AlertFeedView(...)` 호출에 `#33`의 새 필수 인자 `deepLinkRouter`가 빠져 있었음. git이 충돌 없이 병합한 의미 충돌로, AI 오류는 아니며 에이전트가 충돌 해결 직후 호출부를 검사해 직접 찾아냄.
+
+3. **원인 분석 및 해결 과정**
+   - 에이전트가 충돌 표시 grep과 `git add`를 한 명령으로 묶어 실행해, grep이 남은 표시를 찾았는데도 스테이징이 진행됨. 그 출력을 보고 `git rebase --continue` 전에 누락을 발견함. `AlertFeedView.init`은 `deepLinkRouter`(`#33`)와 `initialSelectedRegionCode`(`#31`)를 함께 받도록, `AlertDetailView`는 `#31`의 `matchedRegions`/`matchedKeywords`와 `#33`의 `sourceNotice`를 함께 두도록 병합함.
+   - DEBUG 경로에는 `@State private var debugDeepLinkRouter = AlertDeepLinkRouter()`를 두어 빠진 인자를 채움.
+   - 충돌 해결 단계에서 `#31`의 생활권·키워드 배지가 푸시 상세에도 나오도록 매칭 계산을 클로저로 `PushAlertDetailView`에 넘겼고, 이 변경까지 합쳐져 `AlertFeedView` 본문이 265줄(기준 250줄)로 SwiftLint `type_body_length`를 넘음. 딥링크 코드를 같은 파일의 `private extension AlertFeedView`로 옮겨 `private` 상태 접근을 유지하면서 위반을 해소함.
+
+4. **검증 결과 및 배운 점**
+   - rebase 후 SwiftLint 공식 이미지(`0.59.1`) `--strict` 위반 0건, Linux 임시 패키지 단위 테스트 21개 통과, CI 두 체크 통과를 확인함. 다만 SwiftUI/UIKit 파일의 실제 Xcode 빌드는 PR 시점에 확인하지 못해 PR 본문에 미검증 항목으로 남김.
+   - 컴파일러로 검증할 수 없는 환경에서 rebase할 때는 `rebase --continue` 전에 **충돌 표시와 새 필수 인자의 호출부를 기계적으로 검사하되, 검사 결과를 확인한 뒤에 스테이징**하고, 병합된 결과에 SwiftLint 길이 규칙을 다시 돌려야 함을 확인함.
+
+### [사례 #10] 재난문자 본문 자동 링크에서 `NSDataDetector` 로케일 의존·한국어 조사 포함·숫자 오탐 보정 (2026-12-08, 관련 이슈/PR: #35 / PR #36)
+
+1. **상황 및 마주친 문제**
+   - 상세 본문의 URL·전화번호를 링크로 바꾸는 `AlertMessageLinkFormatter`를 만들면서, 영문(`en_US`) 로케일 시뮬레이터·기기에서 `NSDataDetector(.phoneNumber)`만 쓰면 국내 민원·지역번호(`02-120`, `044-300-4949`)와 긴급 단축번호(`119`, `112`, `1339`)가 감지되지 않는 문제가 있었음.
+   - `https://www.sejong.go.kr에서`처럼 URL 바로 뒤에 붙은 한글 조사가 링크 범위에 포함될 수 있었음.
+   - 반대로 단축번호를 단순 정규식으로 잡으면 재난문자에 자주 나오는 `119번길`(도로명), `119명`(인원), `110mm`(강수량), `13:45`(시각), `2026-11-26`(날짜), 문서번호까지 전화번호로 잡힐 수 있었음.
+
+2. **AI의 초기 제안과 틀렸던 지점**
+   - 기록상 AI 오답 여부는 확인되지 않음(PR #36 본문에 분석·교정 내용으로 기록). 플랫폼 기본 감지기만 쓸 때의 한계와 오탐 반례는 이슈 #35 예외 케이스와 PR #36 본문에 정리되어 있음.
+
+3. **원인 분석 및 해결 과정**
+   - URL 감지 결과는 `trimTrailingKoreanAndPunctuation`으로 끝의 한글·구두점·짝이 맞지 않는 닫는 괄호를 잘라 내고 `http`/`https`/`mailto` 스킴만 허용함. URL 내부의 짝이 맞는 괄호(`map_(1)`)는 유지함.
+   - 로케일과 무관한 보조 감지기 `KoreanPhoneLinkDetector`를 추가해 지역·휴대·`+82` 번호와 `1588-xxxx` 같은 대표번호를 감지함.
+   - 단축번호(`1339`·`119`·`112`·`110`·`120`·`182`)는 같은 문장 안 앞 18자 이내에 `신고`·`문의`·`콜센터`·`국번없이` 등의 단서가 있거나 뒤 16자 이내에 `신고`·`문의`·`접수` 등의 단서가 있을 때만 링크로 만들고, 바로 뒤에 `명`·`번길`·`번 국도`·`세대`·`mm`·`%` 등이 오면 제외함. 앞뒤 문자 경계 검사와 날짜형 패턴 검사로 시각·날짜·문서번호도 막고, 감지 결과는 범위 겹침 검사로 중복을 제거함.
+
+4. **검증 결과 및 배운 점**
+   - `AlertDetailFeaturesTests.swift`의 `AlertMessageLinkFormatterTests`(`testDetectsShelterURLsAndTrimsKoreanParticlesAndClosingParentheses`, `testDetectsKoreanPhoneNumbersAndEmergencyShortCodesInReportingContext`, `testIgnoresDatesTimesMeasurementsAddressesAndDocumentIdentifiers`)로 링크 대상과 오탐 반례를 함께 고정함. 긴급 단축번호 긍정 케이스는 `1339`만 들어 있어 `119`·`112` 감지는 테스트 보강 여지가 있음.
+   - 플랫폼 감지기의 결과는 기기 로케일에 따라 달라지므로, 국내 재난문자 도메인에 맞는 보조 규칙과 **오탐 반례 테스트**를 함께 두어야 함을 확인함.
+
+### [사례 #11] 맞춤 피드 `보관함` 세그먼트에서 Large Title이 스크롤 엣지 블러 뒤로 가려지는 레이아웃 교정 (2026-12-08, 관련 이슈/PR: #35 / PR #36)
+
+1. **상황 및 마주친 문제**
+   - 맞춤 피드에 `최근 알림`/`보관함` 세그먼트를 추가한 뒤 iOS 시뮬레이터 캡처로 검증하던 중, `보관함` 세그먼트에서 첫 프레임부터 `List`와 `.safeAreaInset(edge: .top)` 상단 바가 함께 마운트되면서 내비게이션 바의 Large Title(`안전 알림 기록`)이 스크롤 엣지 블러 뒤로 가려지는 현상을 발견함.
+
+2. **AI의 초기 제안과 틀렸던 지점**
+   - 기록상 AI 오답 여부는 확인되지 않음(PR #36 본문에 교정 내용으로만 기록). 상단 바를 붙인 `.safeAreaInset(edge: .top)` 구조는 `#31`에서 도입됐고, `#35`에서 추가한 `보관함` 세그먼트와 결합되며 드러난 결함을 정적 테스트가 아닌 캡처 검토로 발견함.
+
+3. **원인 분석 및 해결 과정**
+   - 상단 바를 `.safeAreaInset(edge: .top)`으로 붙이지 않고, `AlertFeedView` 본문을 `VStack(spacing: 0)` 안에 고정 헤더 `FeedTopHeaderBar`(세그먼트 + 생활권 칩 바)와 섹션 본문을 차례로 배치하는 구조로 바꿈.
+   - 통합 헤더 안에서 배경이 겹치지 않도록 `FeedRegionFilterBar`에 `showsContainerBackground` 플래그를 추가함.
+
+4. **검증 결과 및 배운 점**
+   - `DebugLaunchRoute`에 `bookmarks`·`bookmarksEmpty` 경로를 추가함. PR #36 본문에 따르면 `feed`·`bookmarks`·`bookmarksEmpty` 화면을 iPhone 18 Pro 시뮬레이터에서 캡처해 Large Title 유지, `오프라인 보관함 (저장 2건)` 요약 카드, 빈 상태 화면을 확인함(캡처 이미지는 PR에 첨부되지 않음).
+   - 세그먼트 전환으로 리스트 구조가 바뀌는 화면은 상태별 디버그 진입 경로를 만들어 실제 렌더링으로 확인해야 함을 확인함.
