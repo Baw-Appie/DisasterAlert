@@ -67,17 +67,23 @@ final class PushNotificationAppDelegate: NSObject, UIApplicationDelegate, UNUser
 
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        willPresent notification: UNNotification
-    ) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .list, .sound])
     }
 
     /// 사용자가 재난문자 알림을 탭하면 맞춤 알림 탭의 상세 화면으로 이동시킨다.
+    ///
+    /// `async` 브릿지 대신 완료 핸들러 시그니처를 사용해 UIKit 스냅샷·상태 복원 콜백이
+    /// 반드시 메인 스레드에서 완료되도록 보장한다(콜드 스타트 푸시 탭 크래시 방지).
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse
-    ) async {
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
         guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else {
+            completionHandler()
             return
         }
         let content = response.notification.request.content
@@ -87,9 +93,22 @@ final class PushNotificationAppDelegate: NSObject, UIApplicationDelegate, UNUser
             body: content.body,
             receivedAt: response.notification.date
         ) else {
+            completionHandler()
             return
         }
-        await routeNotificationTap(payload)
+        if Thread.isMainThread {
+            MainActor.assumeIsolated {
+                routeNotificationTap(payload)
+            }
+            completionHandler()
+        } else {
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated {
+                    self?.routeNotificationTap(payload)
+                }
+                completionHandler()
+            }
+        }
     }
 
     private func routeNotificationTap(_ payload: PushAlertPayload) {
