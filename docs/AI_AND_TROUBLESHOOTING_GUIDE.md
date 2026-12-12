@@ -259,7 +259,8 @@
    - iOS `PushAlertDeepLinkTests`(16개)가 상태 전이를 고정함: `testReplacesFallbackWithServerDetail`, `testKeepsPayloadFallbackWhenServerHasNoMatchingAlert`, `testKeepsPayloadFallbackWhenNetworkFails`, `testSkipsServerLookupWhenSerialNumberIsMissing`, `testFetchAlertDetailReturnsNilForNotFound`, `testServerLookupIdRejectsUnsafeOrTooLongIdentifiers`, `testPendingRequestIsConsumedOnceWhileLatestRequestIDRemains` 등.
    - 서버 `alerts.routes.test.js`의 `serves a realtime push alert immediately and replaces it once DSSP-IF-00247 catches up`가 시계(`nowProvider`)와 모의 공공 API를 주입해 전체 수명 주기를 검증함: 푸시 수신 직후 상세 200·`isProvisional: true`·지역 목록 노출 → 같은 `SN` 정식 행 반영 시 정식 데이터로 교체 → 일련번호가 다르고 공백만 다른 같은 본문은 중복 제거 → 25시간 경과 후 목록 제외·상세 404.
    - `safety-data-parser.service.test.js`의 `builds a provisional alert from a realtime push and refuses payloads it cannot place`가 시·도 대체, `00000` 전국 처리, 일련번호 누락·해석 불가 지역의 `null` 반환을 고정함. 서버 테스트 35개 중 34개 통과(PostgreSQL 통합 1개는 로컬 `TEST_DATABASE_URL` 부재로 건너뜀), CI 통과.
-   - **남은 한계**: `smsTrsmSn` = `SN` 여부와 실제 안전디딤돌 FCM·공공 API를 이용한 종단 검증은 아직 하지 않음. 식별자가 실제로 다르면 임시 알림이 정리된 뒤 푸시 탭 상세는 다시 iOS 폴백으로 표시됨. 임시 알림은 동기화가 성공할 때만 디스크에 저장되므로 공공 API 장애 중 서버가 재시작되면 그 사이 받은 임시 알림은 사라짐.
+   - **실데이터 종단 확인 (2026-12-12)**: 운영 서버(`https://disasteralert.appie.dev`)와 실기기 환경에서 실제 안전디딤돌 FCM → APNs 푸시를 수신해 탭했을 때, 폴백 안내(*"서버에서 아직 이 재난문자를 찾을 수 없어 푸시로 받은 내용을 표시합니다."*) 없이 서버 정식 상세로 정상 조회됨을 확인해 `smsTrsmSn` = `SN` 전제를 확정함 (`#33`·`#37` 추가 보정 불필요).
+   - **남은 한계**: 임시 알림은 동기화가 성공할 때만 디스크에 저장되므로 공공 API 장애 중 서버가 재시작되면 그 사이 받은 임시 알림은 사라짐.
    - **배운 점**: 실시간 스트림과 배치형 공공 API는 같은 재난문자라도 반영 시점이 다르므로, 클라이언트는 받은 payload만으로도 의미 있는 화면을 그릴 수 있어야 하고 서버는 임시 데이터를 명시적 플래그로 구분해 정식 데이터와 수렴시키는 경로를 두어야 함. "같은 키로 덮어쓰기"만 믿지 말고 내용 대조와 보존 기간이라는 이중 안전장치를 두며, 빈 값에 도메인 의미(전국)가 실린 모델에서는 해석 실패를 `null` 같은 별도 신호로 구분해야 함. 확인하지 못한 전제는 PR 본문에 리뷰 확인 요청으로 남김.
 
 ### [사례 #9] PR #32(`#31`)와 rebase 중 AI가 충돌 표시를 남긴 채 스테이징한 오류 및 병합 후 `type_body_length` 위반 교정 (2026-12-07, 관련 이슈/PR: #33 / PR #34)
