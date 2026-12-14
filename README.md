@@ -60,6 +60,8 @@
   - 이슈 기반 브랜치 전략, 2인 팀 상호 코드 리뷰 기준, GitHub Projects 보드 운영, 코드 프리즈 규정
 - **[AI 활용 및 트러블슈팅 기록 가이드 (AI_AND_TROUBLESHOOTING_GUIDE.md)](./docs/AI_AND_TROUBLESHOOTING_GUIDE.md)**
   - `ios-simulator-skill` 등 AI 표준 기술 활용 내역과 트러블슈팅·AI 오답 교정 사례 기록 템플릿
+- **[라이브 데모 시나리오 (LIVE_DEMO_SCENARIO.md)](./docs/LIVE_DEMO_SCENARIO.md)**
+  - 최종 발표 라이브 시연 동선, 사전 점검·Go/No-Go 판단, 장애 시 백업 영상·GIF·스크린샷 전환 기준
 - **[AI 에이전트 작업 지침 (AGENTS.md)](./AGENTS.md)**
   - 코딩 에이전트가 본 저장소에서 작업할 때 준수해야 할 기술 스택·도메인 정책·코드 프리즈 규칙
 
