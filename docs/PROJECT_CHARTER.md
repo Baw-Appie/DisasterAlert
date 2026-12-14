@@ -100,14 +100,12 @@
   - 근거: `docs/assets/screenshots/`에 초기 캡처 8장(`01`~`08`, `#5`·`#13` 시점)과 최신 빌드 캡처 13장(`09`~`21`: 페이지네이션·오프라인 배너·위급/긴급 강조·별칭 칩·공유/보관함·개발자 모드·푸시 배너·딥링크 상세), 콜드 스타트 푸시 딥링크 대비용 `22-push-coldstart-deeplink.mp4`/`.gif` (`#44` / PR #46)
   - 근거: [라이브 데모 시나리오](./LIVE_DEMO_SCENARIO.md) — 사전 점검·Go/No-Go 판단, 약 5분 시연 동선(S1 맞춤 피드 → S6 실시간 푸시 콜드 스타트 딥링크, 선택 S7 오프라인), 단계별 백업 자산 매핑, 장애 시 백업 전환 기준(10초·재시도 1회·누적 2단계 규칙과 증상별 전환표)
   - 발표 전 확인: 12/22 리허설에서 푸시 데모용 알림 ID 재확인 및 [부록 C](./LIVE_DEMO_SCENARIO.md#부록-c-리허설-기록) 리허설 기록 작성
-- [ ] **기술 구조와 핵심 난관**: `iOS(SwiftUI) ↔ Node.js(Fastify/PostgreSQL) ↔ 재난안전데이터 공유 플랫폼 & 안전디딤돌 FCM → APNs` 구조도와 가장 어려웠던 문제 해결 과정
-  - 현황: 핵심 난관은 [AI 활용 및 트러블슈팅 가이드](./AI_AND_TROUBLESHOOTING_GUIDE.md) 사례 #8(실시간 푸시 ↔ 공공 API 반영 시차, 흐름도 포함)로 정리 완료
-  - 남은 작업: 전체 시스템 구조도(공공 API 동기화 경로 + FCM → APNs 재배포 경로 + 임시 알림 캐시 연동)
+- [x] **기술 구조와 핵심 난관**: `iOS(SwiftUI) ↔ Node.js(Fastify/PostgreSQL) ↔ 재난안전데이터 공유 플랫폼 & 안전디딤돌 FCM → APNs` 구조도와 가장 어려웠던 문제 해결 과정
+  - 근거: [전체 시스템 구조도 (SYSTEM_ARCHITECTURE.md)](./SYSTEM_ARCHITECTURE.md)(전체 구조도, 공공 API 동기화 경로, FCM → APNs 재배포 경로와 기기별 전달 판정, iOS 기기 등록·푸시 탭, 임시 알림 캐시 수명 주기, 저장 위치·장애 대응·현재 한계), 핵심 난관은 [AI 활용 및 트러블슈팅 가이드](./AI_AND_TROUBLESHOOTING_GUIDE.md) 사례 #8(실시간 푸시 ↔ 공공 API 반영 시차, 흐름도 포함)
 - [x] **AI 활용 과정**: 코딩 에이전트와 **`ios-simulator-skill`**을 어떻게 활용했고, AI 오답을 어떻게 바로잡았는가
   - 근거: [AI 활용 및 트러블슈팅 가이드](./AI_AND_TROUBLESHOOTING_GUIDE.md) AI 활용 내역 기록부(`#37` + `2026-12-14` 4주차 통합 검증), 2.1 `ios-simulator-skill` v1.8.0 실행 기록(필터 설정·검색·위치 권한 거부/복구·오프라인/오류·접근성 감사·단위 테스트 72/72 통과), 트러블슈팅 사례 #1~#11
-- [ ] **테스트 방법과 결과**: 포함 우선 필터링·위급재난 선택 옵션·다조건 검색·오프라인 캐시·FCM→APNs 푸시 파이프라인·예외 상태를 어떻게 검증했는가
-  - 현황: iOS XCTest 10개 파일(테스트 72개, `2026-12-14` `build_and_test.py --test` 72/72 통과), 서버 `node:test` 9개 파일(테스트 35개), GitHub Actions CI(SwiftLint `--strict`, 서버 lint·test + PostgreSQL), `ios-simulator-skill` 기반 4대 예외 상태(빈 결과·위치 권한 거부→GPS 복구·오프라인 캐시·네트워크 오류) 검증 완료
-  - 남은 작업: 항목별 테스트·통과 결과 요약표 정리
+- [x] **테스트 방법과 결과**: 포함 우선 필터링·위급재난 선택 옵션·다조건 검색·오프라인 캐시·FCM→APNs 푸시 파이프라인·예외 상태를 어떻게 검증했는가
+  - 근거: [테스트 방법 및 결과 요약](./TEST_RESULTS_SUMMARY.md) 핵심 정책·기능별 요약표(`a96e247` 기준). iOS XCTest 10개 파일 72/72 통과(`2026-12-14` `build_and_test.py --test`), 서버 `node:test` 9개 파일 35/35 통과(CI PostgreSQL 통합 테스트 포함, 건너뜀 0), SwiftLint `--strict` 위반 0건, `ios-simulator-skill` 기반 4대 예외 상태·접근성 감사(Critical/Warning 0건)
 - [x] **역할 분담**: 팀 **undefined** 2인의 담당 영역과 협업 기여 내역
   - 근거: [TEAM_GROUND_RULES.md](./TEAM_GROUND_RULES.md) 2.1 담당 영역 배정표(`#1`~`#39` 반영), GitHub 이슈·PR 작성 기록(PR 20건 중 17건 상대 Approve 후 머지)
 - [ ] **한계와 회고**: 현재 버전의 한계점(장기 DB 아카이빙·다중 서버 확장 등 향후 과제 포함), KPT 회고 및 개선 사례
