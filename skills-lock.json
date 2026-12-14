@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "ios-simulator-skill": {
+      "commit": "86fb9ba90a438bd2ee7ab640165bd77da396d941",
+      "computedHash": "486c485c7296dfe2c5b6af7eb03ba0269be9c170e5d719992a71cff2a9dc8ba7",
+      "skillPath": "ios-simulator-skill/skills/ios-simulator-skill/SKILL.md",
+      "source": "conorluddy/ios-simulator-skill",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
