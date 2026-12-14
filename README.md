@@ -44,6 +44,8 @@
 | **코드 품질 / CI** | **SwiftLint** (iOS), **ESLint / Prettier** (Node.js), **GitHub Actions CI** |
 | **AI 활용 및 표준 기술** | AI 코딩 에이전트, **`ios-simulator-skill`** (iOS 시뮬레이터 빌드·실행 및 UI 동작 검증) |
 
+전체 데이터 흐름(공공 API 동기화 · 안전디딤돌 FCM → APNs 재배포 · 임시 알림 캐시)은 **[전체 시스템 구조도 (SYSTEM_ARCHITECTURE.md)](./docs/SYSTEM_ARCHITECTURE.md)**에 정리했습니다.
+
 ---
 
 ## 4. 프로젝트 초기 규칙 문서 안내
@@ -58,6 +60,8 @@
   - 도메인 용어 사전, SwiftUI & Node.js 네이밍·폴더 구조, `SwiftLint` 자동화 원칙, 커밋 컨벤션
 - **[브랜치 전략 및 PR·태스크 보드 규칙 (GIT_AND_PR_RULES.md)](./docs/GIT_AND_PR_RULES.md)**
   - 이슈 기반 브랜치 전략, 2인 팀 상호 코드 리뷰 기준, GitHub Projects 보드 운영, 코드 프리즈 규정
+- **[전체 시스템 구조도 (SYSTEM_ARCHITECTURE.md)](./docs/SYSTEM_ARCHITECTURE.md)**
+  - iOS ↔ Node.js 서버 ↔ 공공 API & 안전디딤돌 FCM → APNs 전체 흐름, 임시 알림 캐시 수명 주기, 저장 위치·장애 대응·현재 한계
 - **[AI 활용 및 트러블슈팅 기록 가이드 (AI_AND_TROUBLESHOOTING_GUIDE.md)](./docs/AI_AND_TROUBLESHOOTING_GUIDE.md)**
   - `ios-simulator-skill` 등 AI 표준 기술 활용 내역과 트러블슈팅·AI 오답 교정 사례 기록 템플릿
 - **[AI 에이전트 작업 지침 (AGENTS.md)](./AGENTS.md)**
