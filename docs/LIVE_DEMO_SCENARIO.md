@@ -36,8 +36,10 @@
 ## 2. 사전 점검 체크리스트
 
 ### 2.1 D-1 리허설 (12/22)
+> 리허설 절차·역할과 결과 기록은 발표 자료 폴더의 [리허설 준비 및 기록](./presentation/REHEARSAL.md)에 남깁니다. 이 문서는 코드 프리즈(12/20 23:59) 이후 커밋할 수 없지만, `docs/presentation/`은 발표 자료라서 12/21 이후에도 수정할 수 있습니다. 프리즈 전인 12/20에 사전 리허설을 1회 먼저 돌립니다.
+
 - [ ] 클린 빌드 설치 후 S1~S7 전체를 시간을 재며 1회 이상 통과 (각 단계 소요 시간 기록)
-- [ ] 콜드 스타트 푸시에 쓸 **알림 ID 확정**: `curl -s https://disasteralert.appie.dev/v1/alerts/<ID>`가 `200`으로 상세를 돌려주는지 확인합니다. 서버 캐시는 단기 이력이라 오래된 ID는 만료될 수 있으므로, 발표 전날 `GET /v1/alerts?limit=5` 결과 중 하나로 [부록 A](#부록-a-콜드-스타트-푸시-페이로드)의 `smsTrsmSn`을 교체합니다.
+- [ ] 콜드 스타트 푸시에 쓸 **알림 ID 확정**: `curl -s https://disasteralert.appie.dev/v1/alerts/<ID>`가 `200`으로 상세를 돌려주는지 확인합니다. 서버 캐시는 단기 이력이라 오래된 ID는 만료될 수 있으므로, 발표 전날 `GET /v1/alerts?limit=5` 결과 중 하나로 [부록 A](#부록-a-콜드-스타트-푸시-페이로드) 페이로드의 `smsTrsmSn`을 바꿔 실행하고, 확정한 ID는 [리허설 기록](./presentation/REHEARSAL.md#4-리허설-기록)에 적습니다.
 - [ ] 백업 자산 재생 확인: `22-push-coldstart-deeplink.mp4`는 발표 PC에서 바로 재생, `.gif`는 발표 자료에 삽입, 스크린샷 `09`~`21`은 단계 순서대로 슬라이드 부록에 배치
 - [ ] 발표장 네트워크에서 운영 서버 접속 확인 (불가하면 테더링 준비)
 
@@ -109,7 +111,7 @@
 
 ## 부록 A. 콜드 스타트 푸시 페이로드
 
-서버 `buildApnsNotificationPayload`와 iOS `PushAlertPayload`가 쓰는 형식(`aps` + `data.smsTrsmSn` 등)과 같습니다. `smsTrsmSn`은 리허설 때 확인한 알림 ID로 바꿉니다. 아래 `270553`은 `2026-12-14`에 운영 서버 `GET /v1/alerts/270553`이 `200`을 반환한 값(`21-push-deeplink-detail.png`와 같은 알림)입니다.
+서버 `buildApnsNotificationPayload`와 iOS `PushAlertPayload`가 쓰는 형식(`aps` + `data.smsTrsmSn` 등)과 같습니다. `smsTrsmSn`은 리허설 때 확인한 알림 ID([리허설 기록](./presentation/REHEARSAL.md#4-리허설-기록))로 바꿉니다. 아래 `270553`은 `2026-12-14`에 운영 서버 `GET /v1/alerts/270553`이 `200`을 반환한 값(`21-push-deeplink-detail.png`와 같은 알림)입니다.
 
 ```bash
 cat > /tmp/disasteralert-demo-push.apns <<'JSON'
@@ -151,6 +153,4 @@ xcrun simctl launch --terminate-running-process booted com.stella-it.DisasterAle
 
 ## 부록 C. 리허설 기록
 
-| 일시 | 빌드 커밋 | 결과 (단계별 소요 시간 / 백업 전환 발생 단계) | 조치 |
-| :--- | :--- | :--- | :--- |
-| | | | |
+리허설 기록(일시·빌드 커밋·시연 알림 ID·단계별 소요 시간·백업 전환 발생 단계·조치)은 코드 프리즈 이후에도 수정할 수 있도록 발표 자료 폴더의 [리허설 준비 및 기록 §4](./presentation/REHEARSAL.md#4-리허설-기록)에 남깁니다.
