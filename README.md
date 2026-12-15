@@ -68,6 +68,8 @@
   - 핵심 정책·기능별(포함 우선·위급재난 선택·다조건 검색·오프라인 캐시·FCM→APNs·4대 예외 상태) 테스트 파일·방법·통과 결과 요약표
 - **[라이브 데모 시나리오 (LIVE_DEMO_SCENARIO.md)](./docs/LIVE_DEMO_SCENARIO.md)**
   - 최종 발표 라이브 시연 동선, 사전 점검·Go/No-Go 판단, 장애 시 백업 영상·GIF·스크린샷 전환 기준
+- **[최종 발표 자료 (docs/presentation/)](./docs/presentation/)**
+  - 발표 슬라이드(`index.html`, 브라우저로 열기), 발표 대본(`SCRIPT.md`), 리허설 준비·기록(`REHEARSAL.md`), 예상 질문과 답변(`QNA.md`)
 - **[AI 에이전트 작업 지침 (AGENTS.md)](./AGENTS.md)**
   - 코딩 에이전트가 본 저장소에서 작업할 때 준수해야 할 기술 스택·도메인 정책·코드 프리즈 규칙
 
@@ -114,9 +116,50 @@ pnpm test
 ```
 
 ### 5.2 iOS 앱 실행 (`ios/`)
-1. Xcode에서 `ios/DisasterAlert.xcodeproj` (또는 `.xcworkspace`) 열기
-2. 로컬 서버 주소 설정 확인 후 iOS Simulator 선택 및 실행 (`Cmd + R`)
-3. 린트 검사:
-   ```bash
-   cd ios && swiftlint
-   ```
+
+#### 검증 환경
+| 항목 | 값 |
+| :--- | :--- |
+| macOS / Xcode | macOS 27.3 / Xcode 27.3 |
+| 권장 시뮬레이터 | `iPhone 18 Pro` (iOS 27.3) |
+| 최소 지원 버전 | iOS 17.0 (`IPHONEOS_DEPLOYMENT_TARGET`) |
+| 외부 의존성 | 없음 (Swift Package·CocoaPods 미사용, 별도 `.xcworkspace` 없음) |
+| 번들 ID / 스킴 | `com.stella-it.DisasterAlert` / `DisasterAlert` |
+
+#### 실행 순서
+1. Xcode에서 **`ios/DisasterAlert.xcodeproj`**를 엽니다.
+2. 상단 스킴을 `DisasterAlert`, 실행 대상을 `iPhone 18 Pro` 시뮬레이터로 선택하고 실행합니다 (`Cmd + R`).
+   - 시뮬레이터 빌드는 팀 계정 없이도 `Sign to Run Locally`로 서명되어 실행됩니다. Xcode가 서명 오류를 표시하면 `DisasterAlert` 타깃 → **Signing & Capabilities**에서 Team을 본인 계정 또는 `None`으로 바꿉니다. 실기기 설치와 실제 APNs 수신에만 Apple 개발자 계정이 필요합니다.
+3. 첫 실행 시 알림·위치 권한을 허용하면 `맞춤 알림`, `주변 알림`, `통합 검색`, `설정` 탭을 모두 확인할 수 있습니다.
+
+#### 연결 서버 (기본값: 운영 서버)
+앱은 별도 설정 없이 **운영 서버 `https://disasteralert.appie.dev`**에 연결됩니다(`ios/Config/Info.plist`의 `DisasterAlertAPIBaseURL`). 로컬 서버를 띄우지 않아도 실제 재난문자 데이터로 바로 확인할 수 있습니다.
+
+5.1의 로컬 서버(`http://127.0.0.1:3000`)에 붙이려면 아래 두 방법 중 하나를 사용합니다. 시뮬레이터는 Mac의 `127.0.0.1`에 그대로 접속하며, 로컬 HTTP 접속은 `NSAllowsLocalNetworking`으로 허용되어 있습니다.
+
+- **방법 A — 앱 내 개발자 모드**: `설정` 탭 → `개발자 설정 > 개발자 모드` → `개발자 모드 사용` 켜기 → `데이터 연동 서버`에 `http://127.0.0.1:3000` 입력 후 `서버 주소 저장`. 개발자 모드를 끄면 저장한 주소는 무시되고 운영 서버로 돌아갑니다.
+- **방법 B — 환경 변수**: Xcode `Product > Scheme > Edit Scheme… > Run > Arguments > Environment Variables`에 `DISASTER_ALERT_API_BASE_URL=http://127.0.0.1:3000`을 추가합니다. 터미널에서는 아래처럼 실행합니다.
+  ```bash
+  SIMCTL_CHILD_DISASTER_ALERT_API_BASE_URL=http://127.0.0.1:3000 \
+    xcrun simctl launch --terminate-running-process booted com.stella-it.DisasterAlert
+  ```
+
+서버 주소 우선순위는 `개발자 모드의 커스텀 주소(개발자 모드가 켜진 경우만) → DISASTER_ALERT_API_BASE_URL → Info.plist → 운영 기본값`입니다(`APIConfiguration.currentBaseURL`).
+
+#### 푸시 알림 확인
+- 실제 APNs 수신은 실기기와 서버의 APNs 키(`.p8`) 설정이 필요합니다.
+- 시뮬레이터에서는 서버 재배포와 같은 형식의 페이로드를 주입해 푸시 탭 → 상세 딥링크를 확인할 수 있습니다. 페이로드와 명령은 [라이브 데모 시나리오 부록 A](./docs/LIVE_DEMO_SCENARIO.md#부록-a-콜드-스타트-푸시-페이로드)에 있습니다.
+
+#### 린트 및 단위 테스트
+```bash
+# SwiftLint (CI와 같은 --strict 기준)
+cd ios && swiftlint lint --strict
+
+# iOS 단위 테스트 (저장소 루트에서 실행, XCTest 72개)
+xcodebuild test \
+  -project ios/DisasterAlert.xcodeproj \
+  -scheme DisasterAlert \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
+```
+
+`ios-simulator-skill`로 같은 테스트를 실행하는 방법과 시뮬레이터 시나리오 검증 명령은 [테스트 방법 및 결과 요약 §4](./docs/TEST_RESULTS_SUMMARY.md#4-재현-방법)에 있습니다.
