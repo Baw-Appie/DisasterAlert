@@ -1288,15 +1288,17 @@
               <li>일정·태스크 보드, 핵심 아키텍처, 규칙 문서</li>
               <li>iOS 핵심 화면·도메인, 오프라인 캐시, APNs 등록, 개발자 모드, 별칭·빠른 필터, 공유·보관함</li>
               <li>서버: Fastify·Prisma, 재난안전데이터 연동, FCM → APNs 파이프라인</li>
+              <li>콜드 스타트 크래시 수정, 실데이터 <code>smsTrsmSn</code> = <code>SN</code> 확정, <code>ios-simulator-skill</code> 통합 검증</li>
             </ul>
           </div>
           <div class="card">
-            <span class="tag orange">역할 B · 인프라·품질 총괄</span>
+            <span class="tag orange">역할 B · 인프라·품질·발표 문서 총괄</span>
             <h3>홍윤석 <span class="muted" style="font-weight:400">winstar0070</span></h3>
             <ul>
               <li>운영 Dockerfile·Compose, GitHub Actions CI</li>
               <li>페이지네이션·레이아웃, 위급/긴급 강조, 푸시 탭 상세 딥링크</li>
-              <li>서버 임시 알림 캐시(<code>#37</code>), 테스트 결과·라이브 데모·구조도 문서, 상대 PR 리뷰</li>
+              <li>서버 임시 알림 캐시(<code>#37</code>), 상대 PR 리뷰</li>
+              <li>AI 활용·트러블슈팅·KPT, 테스트 요약, 라이브 데모, 구조도 문서</li>
             </ul>
           </div>
         </div>
@@ -1393,20 +1395,15 @@
         <span class="page-no"></span>
       </section>
 
-      <!-- 18. KPT 개선 사례 -->
-      <!--
-        TODO(12/21 이후): 4주차 KPT(TEAM_GROUND_RULES.md, 12/20까지 작성)를 반영합니다.
-        마지막 행(문서도 이슈·PR 경유)은 4주차 KPT의 '지난주 Try 적용 결과'와 표현을 맞춥니다.
-        순서: SCRIPT.md "발표 전 갱신할 항목" ①·③
-      -->
+      <!-- 18. KPT 개선 사례 (TEAM_GROUND_RULES.md 5장 "개선 적용 사례 요약 (발표용)"과 같은 내용) -->
       <section class="slide" data-title="KPT 회고">
         <p class="kicker">한계와 회고 · 주간 KPT에서 바꾼 것</p>
-        <h2>문제를 찾으면 다음 주 작업 방식을 바꿨습니다</h2>
-        <table class="tbl">
+        <h2 style="margin-bottom:24px">문제를 찾으면 다음 주 작업 방식을 바꿨습니다</h2>
+        <table class="tbl" style="font-size:19px">
           <thead>
             <tr>
-              <th style="width:34%">발견한 문제</th>
-              <th style="width:30%">Try</th>
+              <th style="width:31%">발견한 문제</th>
+              <th style="width:29%">Try</th>
               <th>적용 결과</th>
             </tr>
           </thead>
@@ -1414,30 +1411,36 @@
             <tr>
               <td>1주차 커밋이 한 사람에게 편중</td>
               <td>역할 B 작업을 홍윤석이 직접 이슈·PR로</td>
-              <td>2주차부터 <code>#11</code>·<code>#15</code>·<code>#19</code>·<code>#23</code>, 3주차 <code>#33</code>·<code>#37</code> 직접 작성</td>
+              <td>2~4주차 직접 작성, 4주차 PR은 3:3으로 균형 분담</td>
             </tr>
             <tr>
               <td>2주차 <code>main</code>에 SwiftLint 위반 누적</td>
               <td>CI 도입, 통과를 머지 조건으로</td>
-              <td><code>#19</code>·<code>#21</code> 이후 PR 모두 CI 통과 후 머지</td>
+              <td><code>#19</code>·<code>#21</code> 이후 PR 모두 CI 통과 후 머지 (3주차 9건, 4주차 6건)</td>
             </tr>
             <tr>
               <td>Linux 환경에서 SwiftLint를 못 돌림</td>
               <td>공식 Docker 이미지로 로컬 <code>--strict</code> 선실행</td>
-              <td>3주차 <code>#33</code> rebase 후 위반을 PR 전에 수정</td>
+              <td><code>#33</code> rebase 후 위반을 PR 전에 수정, 76개 파일 위반 0건 유지</td>
             </tr>
             <tr>
-              <td>정적 테스트로 못 잡는 대비·줄바꿈 결함</td>
-              <td>UI PR마다 시뮬레이터 캡처 검토</td>
-              <td><code>#17</code> 배너 줄바꿈, <code>#31</code> 행 줄바꿈, <code>#35</code> Large Title 가림 교정</td>
+              <td>정적 테스트로 못 잡는 대비·줄바꿈 결함, 캡처 누락</td>
+              <td>시뮬레이터 캡처 검토 + <code>ios-simulator-skill</code></td>
+              <td><code>#17</code>·<code>#31</code>·<code>#35</code> 교정, 사후 녹화(<code>#44</code>) 중 콜드 스타트 크래시 발견·수정(<code>#43</code>)</td>
             </tr>
             <tr>
               <td>3주차 <code>main</code> 직접 push로 CI 실패</td>
               <td>문서·핫픽스도 이슈와 PR 경유</td>
-              <td>4주차 문서 PR(<code>#54</code>·<code>#56</code>·<code>#59</code>) 모두 상대 Approve 후 머지</td>
+              <td><code>#41</code>~<code>#57</code> 전 건 PR 경유, 재발 0건</td>
+            </tr>
+            <tr>
+              <td>푸시 <code>smsTrsmSn</code> = <code>SN</code> 전제 미확인</td>
+              <td>실제 안전디딤돌 푸시 1건으로 대조</td>
+              <td>12/12 실기기에서 폴백 없이 정식 상세 확인 (<code>#47</code>)</td>
             </tr>
           </tbody>
         </table>
+        <p class="muted small" style="margin:18px 0 0">못 바꾼 것: <code>main</code> 브랜치 보호 규칙, 리뷰 코멘트·<code>[P1]</code>~<code>[P3]</code> 태그 → 다음 프로젝트에서는 저장소를 만들자마자 적용</p>
         <span class="page-no"></span>
       </section>
 
