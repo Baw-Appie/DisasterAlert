@@ -69,9 +69,14 @@
 
 ### Q10. Critical Alert(무음 모드에서도 울리는 알림)도 되나요?
 
-> 서버와 앱에는 Critical Alert 경로를 구현해 두었습니다. 다만 iOS에서 실제 Critical Alert를 쓰려면 Apple의 별도 권한 승인이 필요하고, 현재 빌드의 entitlements에는 그 권한이 없습니다. 그래서 앱은 위급재난 예외가 켜져 있고 Critical Alert 권한도 허용된 경우에만 Critical 모드로 등록하고, 아니면 일반 알림으로 등록합니다. 실제 Critical Alert 수신은 Apple 승인 후 확인할 과제입니다.
+> 네. Critical Alert는 Apple의 별도 승인이 필요한 권한인데, 저희는 Apple로부터 Critical Alerts entitlement를 승인받았습니다. 서버는 사용자가 위급재난 예외를 켜고 Critical 알림을 허용한 기기에만, 긴급·위급재난 문자를 `interruption-level: critical`로 보냅니다. 권한이 없는 기기는 자동으로 일반 알림으로 받습니다.
 
-- 근거: `ios/Config/DisasterAlert.entitlements`(`aps-environment`만 있음), `DeviceRegistrationDTO.swift`(`isEmergencyOverrideEnabled && isCriticalAlertAuthorized`일 때만 `.critical`)
+- 근거: [SYSTEM_ARCHITECTURE.md §3.1](../SYSTEM_ARCHITECTURE.md#31-기기별-전달-판정)(Critical 판정), `DeviceRegistrationDTO.swift`(`isEmergencyOverrideEnabled && isCriticalAlertAuthorized`일 때만 `.critical`로 등록)
+- ⚠️ **발표 전 확인 (팀 내부 메모, 2026-12-15 기준)**: Apple 승인은 받았지만, 저장소 `main` 빌드에는 아직 반영되지 않았습니다.
+  - `ios/Config/DisasterAlert.entitlements`에 `com.apple.developer.usernotifications.critical-alerts` 키가 없습니다 (`aps-environment`만 있음).
+  - `NotificationSystemAdapters.requestAuthorization()`가 `[.alert, .sound, .badge]`만 요청하고 `.criticalAlert`는 요청하지 않습니다.
+  - 그래서 현재 빌드에서는 iOS가 Critical 권한을 묻지 않고, 기기는 항상 일반 알림 모드로 등록됩니다.
+  - **12/20 코드 프리즈 전에** 두 곳을 반영하고 실기기에서 확인하면 위 답변 그대로 말하면 됩니다. 반영하지 않으면 "서버 경로와 Apple 승인은 준비됐고, 앱에서 권한을 요청하는 부분은 다음 단계"라고 답합니다.
 
 ---
 
