@@ -65,12 +65,24 @@
       --radius-modal: 15px;
       --shadow-2xl: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
       --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+      /* 흰 카드의 겹테두리와 얕은 그림자 */
+      --shadow-card:
+        0 0 0 5px rgba(255, 255, 255, 0.75),
+        0 0 0 6px rgba(15, 23, 42, 0.05),
+        0 22px 40px -24px rgba(15, 23, 42, 0.22);
 
       --font: "Pretendard Variable", Pretendard, ui-sans-serif, system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 
       --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
       --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+    }
+
+    /* 타일 띠를 가로지르는 빛의 위치 */
+    @property --wave {
+      syntax: "<length>";
+      inherits: true;
+      initial-value: -320px;
     }
 
     * {
@@ -186,9 +198,18 @@
       mask-image: radial-gradient(ellipse 70% 70% at 72% 28%, #000 10%, transparent 75%);
     }
 
-    .slide.dark > *:not(.page-no):not(.tiles) {
+    .slide.dark > *:not(.page-no):not(.tiles):not(.aurora) {
       position: relative;
       z-index: 1;
+    }
+
+    /* 오로라 배경 (JS가 WebGL 캔버스를 붙임) */
+    .aurora {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
     }
 
     @keyframes drift {
@@ -210,12 +231,76 @@
     @keyframes rise {
       from {
         opacity: 0;
+        filter: blur(6px);
         transform: translate3d(0, 22px, 0);
       }
 
       to {
         opacity: 1;
+        filter: none;
         transform: none;
+      }
+    }
+
+    /* 제목 조각이 흐린 상태에서 차례로 선명해짐 (JS가 .piece와 --p를 붙임) */
+    .piece {
+      display: inline-block;
+    }
+
+    .slide.active .piece {
+      animation: resolve 0.75s var(--ease-out) both;
+      animation-delay: calc(140ms + var(--i, 0) * 75ms + var(--p, 0) * 45ms);
+    }
+
+    @keyframes resolve {
+      from {
+        opacity: 0;
+        filter: blur(12px);
+        transform: translate3d(0, 0.28em, 0);
+      }
+
+      to {
+        opacity: 1;
+        filter: none;
+        transform: none;
+      }
+    }
+
+    /* 테두리를 따라 도는 빛 (JS가 .beam을 붙임) */
+    .beam {
+      position: absolute;
+      inset: -1px;
+      padding: 2px;
+      border-radius: inherit;
+      overflow: hidden;
+      pointer-events: none;
+      opacity: 0;
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    }
+
+    .beam i {
+      position: absolute;
+      width: 220px;
+      height: 220px;
+      background: radial-gradient(closest-side, var(--beam-core), var(--beam) 35%, transparent);
+      offset-path: rect(0 auto auto 0 round 12px);
+      offset-anchor: center;
+    }
+
+    .slide.active .beam {
+      opacity: 1;
+      transition: opacity 0.8s ease 1.3s;
+    }
+
+    .slide.active .beam i {
+      animation: orbit 6s linear infinite;
+    }
+
+    @keyframes orbit {
+      to {
+        offset-distance: 100%;
       }
     }
 
@@ -270,6 +355,51 @@
       font-weight: 800;
       margin: 0;
       letter-spacing: -0.035em;
+    }
+
+    /* 표지 제목: 은은한 세로 그라디언트 위로 빛이 한 번씩 지나감 */
+    .cover h1 {
+      align-self: flex-start;
+    }
+
+    .cover h1 .piece,
+    .cover h1::after {
+      padding: 0.1em 0.06em 0.1em 0;
+      margin: -0.1em -0.06em -0.1em 0;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .cover h1 .piece {
+      background-image: linear-gradient(180deg, #ffffff 35%, #a9c6e4 88%);
+    }
+
+    .cover h1::after {
+      content: attr(data-text);
+      position: absolute;
+      left: 0;
+      top: 0;
+      white-space: nowrap;
+      background-image: linear-gradient(105deg, transparent 42%, var(--sky-300) 48%, var(--sky-400) 52%, transparent 58%);
+      background-size: 300% 100%;
+      background-position: 100% 0;
+      background-repeat: no-repeat;
+    }
+
+    .slide.active.cover h1::after {
+      animation: shine 7s var(--ease-in-out) 1.6s infinite;
+    }
+
+    @keyframes shine {
+      0% {
+        background-position: 100% 0;
+      }
+
+      28%,
+      100% {
+        background-position: 0% 0;
+      }
     }
 
     .slide h2 {
@@ -379,6 +509,7 @@
       background: var(--card);
       border: 1px solid var(--line);
       border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-card);
       padding: 28px 30px;
     }
 
@@ -389,6 +520,32 @@
 
     .card h3 {
       font-size: 26px;
+    }
+
+    /* 문제 → 바꾼 것을 한 줄씩 */
+    .changes {
+      grid-template-columns: 1fr;
+    }
+
+    .changes .card {
+      display: grid;
+      grid-template-columns: 430px 48px 1fr;
+      align-items: center;
+      gap: 24px;
+      min-height: 156px;
+      padding: 28px 44px;
+      font-size: 30px;
+      letter-spacing: -0.015em;
+    }
+
+    .changes .arrow {
+      font-size: 34px;
+      color: var(--sky-500);
+    }
+
+    .changes .card p {
+      margin: 0;
+      font-size: 28px;
     }
 
     .dense h2 {
@@ -468,6 +625,7 @@
       background: var(--card);
       border: 1px solid var(--line);
       border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-card);
       overflow: hidden;
     }
 
@@ -586,6 +744,29 @@
       background: var(--danger);
     }
 
+    /* 모든 타일이 같은 --wave를 읽으므로 빛이 띠 전체를 한 줄기로 지나감 */
+    .tiles .tile {
+      background-image: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.5) 50%, transparent 80%);
+      background-size: 320px 100%;
+      background-position: calc(var(--wave) - var(--left)) 0;
+      background-repeat: no-repeat;
+    }
+
+    .slide.active .tiles {
+      animation: wave 7s var(--ease-in-out) 1.6s infinite;
+    }
+
+    @keyframes wave {
+      0% {
+        --wave: -320px;
+      }
+
+      32%,
+      100% {
+        --wave: 1408px;
+      }
+    }
+
     .slide.active .tile {
       animation: tile-in 0.7s var(--ease-out) both;
       animation-delay: calc(var(--i) * 40ms);
@@ -642,7 +823,7 @@
     }
 
     .slide.active .quote mark {
-      animation: highlight 1s var(--ease-out) 0.9s both;
+      animation: highlight 1s var(--ease-out) 1.2s both;
     }
 
     @keyframes highlight {
@@ -677,6 +858,9 @@
     }
 
     .contrast .after {
+      --beam: var(--sky-400);
+      --beam-core: #ffffff;
+      position: relative;
       background: rgba(2, 132, 199, 0.22);
       border: 1px solid rgba(56, 189, 248, 0.45);
       color: #e0f2fe;
@@ -711,6 +895,7 @@
       background: var(--card);
       border: 1px solid var(--line);
       border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-card);
       padding: 22px 22px;
       font-size: 23px;
       line-height: 1.6;
@@ -797,26 +982,12 @@
     }
 
     .flow .step.star {
+      --beam: #ff6b6b;
+      --beam-core: #ffffff;
+      position: relative;
       background: rgba(220, 38, 38, 0.16);
-      border-color: rgba(239, 68, 68, 0.6);
-    }
-
-    .slide.active .flow .step.star {
-      animation:
-        rise 0.7s var(--ease-out) both,
-        glow 2.2s ease-in-out 1.6s infinite;
-      animation-delay: calc(140ms + var(--i, 0) * 75ms), 1.6s;
-    }
-
-    @keyframes glow {
-      0%,
-      100% {
-        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
-      }
-
-      50% {
-        box-shadow: 0 0 0 6px rgba(239, 68, 68, 0.18), 0 0 40px rgba(239, 68, 68, 0.25);
-      }
+      border-color: rgba(239, 68, 68, 0.45);
+      box-shadow: 0 0 44px rgba(239, 68, 68, 0.2);
     }
 
     .flow .num {
@@ -945,6 +1116,47 @@
       grid-template-columns: repeat(4, 1fr);
       gap: 0;
       margin: 8px 0 28px;
+      position: relative;
+    }
+
+    /* 신호가 선을 따라 흐르다 404 지점에서 끊김 */
+    .timeline::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 200px;
+      height: 6px;
+      border-radius: 3px;
+      background: linear-gradient(90deg, transparent, var(--sky-400) 70%, var(--blue-500));
+      transform-origin: right center;
+      opacity: 0;
+    }
+
+    .slide.active .timeline::after {
+      animation: signal 3.6s var(--ease-in-out) 1.4s infinite;
+    }
+
+    @keyframes signal {
+      0% {
+        opacity: 0;
+        transform: translateX(-200px) scaleX(0);
+      }
+
+      12% {
+        opacity: 1;
+      }
+
+      55% {
+        opacity: 1;
+        transform: translateX(504px) scaleX(1);
+      }
+
+      68%,
+      100% {
+        opacity: 0;
+        transform: translateX(504px) scaleX(0);
+      }
     }
 
     .timeline .t {
@@ -1033,6 +1245,7 @@
       background: var(--card);
       border: 1px solid var(--line);
       border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-card);
       padding: 28px 28px 24px;
       overflow: hidden;
     }
@@ -1059,6 +1272,41 @@
       line-height: 1;
       color: var(--success-text);
       font-variant-numeric: tabular-nums;
+    }
+
+    /* 실제 숫자는 자리와 기준선만 잡고, 보이는 것은 위에 겹친 릴 (JS가 붙임) */
+    .digit {
+      position: relative;
+      display: inline-block;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .reel-view {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      -webkit-text-fill-color: currentcolor;
+    }
+
+    .reel {
+      display: block;
+      transform: translateY(calc(var(--digit) * -1em));
+    }
+
+    .reel span {
+      display: block;
+      height: 1em;
+    }
+
+    .slide.active .reel {
+      animation: roll 1.4s var(--ease-out) both;
+      animation-delay: calc(340ms + var(--i, 0) * 75ms + var(--p, 0) * 120ms);
+    }
+
+    @keyframes roll {
+      from {
+        transform: translateY(0);
+      }
     }
 
     .stat .value small {
@@ -1252,6 +1500,7 @@
     .with-shots .sms {
       font-size: 21px;
       line-height: 1.5;
+      margin: 6px 0 16px;
       padding: 14px 22px 14px 28px;
     }
 
@@ -1430,6 +1679,10 @@
         display: none;
       }
 
+      .aurora,
+      .beam,
+      .cover h1::after,
+      .timeline::after,
       #hud,
       #progress {
         display: none;
@@ -1927,26 +2180,25 @@
         <span class="page-no"></span>
       </section>
 
-      <!-- 11. 한계와 회고 (한계 + KPT + 향후 과제 요약) -->
-      <section class="slide" data-title="한계와 회고">
-        <p class="kicker">한계와 회고</p>
-        <h2>알고 있는 한계, 그리고 KPT로 바꾼 것</h2>
-        <div class="grid-2">
+      <!-- 11. 회고 (KPT) -->
+      <section class="slide" data-title="회고">
+        <p class="kicker">회고</p>
+        <h2>주간 KPT에서 바꾼 것</h2>
+        <div class="grid-3 changes">
           <div class="card">
-            <span class="tag red">현재 아키텍처의 한계</span>
-            <ul>
-              <li><strong>확장성</strong> FCM 수신기가 서버 1대 → 늘리려면 수신기 선출·분산 잠금 필요</li>
-              <li><strong>이력</strong> 원본을 DB에 쌓지 않아 장기 아카이빙은 향후 과제</li>
-              <li><strong>내구성</strong> 공공 API 장애 중 재시작하면 임시 알림 유실 (푸시·폴백 상세는 유지)</li>
-            </ul>
+            <strong>커밋 편중</strong>
+            <span class="arrow">→</span>
+            <p>역할 B 작업을 직접 이슈·PR로, 4주차 PR 3:3</p>
           </div>
           <div class="card">
-            <span class="tag green">주간 KPT에서 바꾼 것</span>
-            <ul>
-              <li><strong>커밋 편중</strong> → 역할 B 작업을 직접 이슈·PR로, 4주차 PR 3:3</li>
-              <li><strong>SwiftLint 위반 누적</strong> → CI 통과를 머지 조건으로</li>
-              <li><strong>테스트로 못 잡는 화면 결함</strong> → 시뮬레이터 캡처 검토, 콜드 스타트 크래시 발견·수정(<code>#43</code>)</li>
-            </ul>
+            <strong>SwiftLint 위반 누적</strong>
+            <span class="arrow">→</span>
+            <p>CI 통과를 머지 조건으로</p>
+          </div>
+          <div class="card">
+            <strong>테스트로 못 잡는 화면 결함</strong>
+            <span class="arrow">→</span>
+            <p>시뮬레이터 캡처 검토, 콜드 스타트 크래시 발견·수정(<code>#43</code>)</p>
           </div>
         </div>
         <span class="page-no"></span>
@@ -2000,8 +2252,69 @@
       const TILE_WIDTH = 1408;
       const TILE_GAP = 16;
       const TILE_HEIGHT = 56;
+      const SLIDE_EXIT_MS = 900;
+      const AURORA_VERTEX = `
+        attribute vec2 position;
+        varying vec2 uv;
+
+        void main() {
+          uv = position * 0.5 + 0.5;
+          gl_Position = vec4(position, 0.0, 1.0);
+        }
+      `;
+      const AURORA_FRAGMENT = `
+        precision highp float;
+        varying vec2 uv;
+        uniform float time;
+
+        float hash(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+
+        float noise(vec2 p) {
+          vec2 cell = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+          return mix(
+            mix(hash(cell), hash(cell + vec2(1.0, 0.0)), u.x),
+            mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+
+        /* 아래쪽 가장자리가 밝고 위로 갈수록 옅어지는 빛의 장막 하나 */
+        float curtain(float base, float seed, float speed) {
+          float x = uv.x * 1.7 + seed;
+          float edge = base
+            - noise(vec2(x + time * speed, time * 0.05 + seed)) * 0.42
+            - noise(vec2(x * 2.6 - time * speed, time * 0.08)) * 0.14;
+          float d = uv.y - edge;
+          float folds = 0.45
+            + 0.35 * noise(vec2(x * 6.0 + time * 0.12, time * 0.1 + seed))
+            + 0.35 * noise(vec2(x * 17.0 - time * 0.16, uv.y * 0.8 + time * 0.12 + seed));
+          return smoothstep(-0.16, 0.08, d) * exp(-max(d, 0.0) * 3.2) * folds;
+        }
+
+        void main() {
+          vec3 sky = vec3(0.055, 0.647, 0.914);
+          vec3 blue = vec3(0.180, 0.390, 0.960);
+          vec3 pale = vec3(0.490, 0.827, 0.988);
+
+          float back = curtain(1.02, 3.1, 0.035);
+          float front = curtain(1.16, 8.7, -0.05);
+          vec3 color = blue * back * 0.4 + sky * front * 0.3 + pale * front * front * 0.08;
+
+          /* 글이 놓이는 왼쪽과 아래쪽은 어둡게 유지 */
+          color *= mix(0.14, 1.0, smoothstep(0.1, 0.95, uv.x)) * smoothstep(0.18, 0.75, uv.y);
+          color += (hash(gl_FragCoord.xy + fract(time)) - 0.5) / 160.0;
+          color = max(color, 0.0);
+          gl_FragColor = vec4(color, max(color.r, max(color.g, color.b)));
+        }
+      `;
+      const auroras = new Map();
       let current = 0;
-      let countTimers = [];
 
       function buildTiles(container) {
         const rows = TILE_ROWS[container.dataset.layout] || TILE_ROWS.cover;
@@ -2017,6 +2330,7 @@
             tile.style.top = (rowIndex * (TILE_HEIGHT + TILE_GAP)) + 'px';
             tile.style.width = width + 'px';
             tile.style.setProperty('--i', order);
+            tile.style.setProperty('--left', left + 'px');
             container.appendChild(tile);
             left += width + TILE_GAP;
             order += 1;
@@ -2030,6 +2344,12 @@
           if (child.classList.contains('page-no') || child.classList.contains('tiles')) {
             return;
           }
+          if (child.matches('h1, h2, .quote')) {
+            splitText(child, child.matches('h1') ? 'chars' : 'words');
+            child.style.setProperty('--i', order);
+            order += 1;
+            return;
+          }
           const items = child.matches(REVEAL_ITEMS) ? [] : Array.from(child.querySelectorAll(REVEAL_ITEMS));
           const targets = items.length ? items : [child];
           targets.forEach(function (element) {
@@ -2040,48 +2360,158 @@
         });
       }
 
-      function parseCount(element) {
-        const node = element.firstChild;
-        if (!node || node.nodeType !== Node.TEXT_NODE) {
-          return null;
-        }
-        const target = parseInt(node.textContent.trim(), 10);
-        return Number.isFinite(target) ? { node: node, target: target } : null;
+      /* 글자를 나누면 사라지는 커닝 값을 em 단위로 구함 */
+      function kerningOf(element, previous, char) {
+        const style = getComputedStyle(element);
+        const context = document.createElement('canvas').getContext('2d');
+        context.font = style.fontWeight + ' 100px ' + style.fontFamily;
+        const pair = context.measureText(previous + char).width;
+        const separate = context.measureText(previous).width + context.measureText(char).width;
+        return (pair - separate) / 100;
       }
 
-      function runCounters(slide) {
-        countTimers.forEach(function (id) {
-          cancelAnimationFrame(id);
-          clearTimeout(id);
-        });
-        countTimers = [];
-        slide.querySelectorAll('.stat .value').forEach(function (element) {
-          const count = parseCount(element);
-          if (!count) {
-            return;
-          }
-          if (reduceMotion.matches || count.target === 0) {
-            count.node.textContent = String(count.target);
-            return;
-          }
-          const card = element.closest('.rv');
-          const index = card ? parseInt(card.style.getPropertyValue('--i'), 10) || 0 : 0;
-          const delay = 140 + index * 75 + 200;
-          const duration = 1100;
-          count.node.textContent = '0';
-          countTimers.push(setTimeout(function () {
-            const start = performance.now();
-            function tick(now) {
-              const progressRatio = Math.min(1, (now - start) / duration);
-              const eased = 1 - Math.pow(1 - progressRatio, 3);
-              count.node.textContent = String(Math.round(count.target * eased));
-              if (progressRatio < 1) {
-                countTimers.push(requestAnimationFrame(tick));
+      /* 제목을 단어(또는 글자) 조각으로 나눠 차례로 선명해지게 함 */
+      function splitText(element, unit) {
+        if (unit === 'chars') {
+          element.dataset.text = element.textContent;
+          element.setAttribute('aria-label', element.textContent);
+        }
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        while (walker.nextNode()) {
+          nodes.push(walker.currentNode);
+        }
+        let order = 0;
+        nodes.forEach(function (node) {
+          const parts = unit === 'chars' ? Array.from(node.textContent) : node.textContent.split(/(\s+)/);
+          const fragment = document.createDocumentFragment();
+          parts.forEach(function (part, index) {
+            if (part.trim() === '') {
+              fragment.append(part);
+              return;
+            }
+            const piece = document.createElement('span');
+            piece.className = 'piece';
+            piece.textContent = part;
+            piece.style.setProperty('--p', order);
+            if (unit === 'chars') {
+              piece.setAttribute('aria-hidden', 'true');
+              if (index > 0) {
+                piece.style.marginLeft = kerningOf(element, parts[index - 1], part) + 'em';
               }
             }
-            countTimers.push(requestAnimationFrame(tick));
-          }, delay));
+            fragment.append(piece);
+            order += 1;
+          });
+          node.replaceWith(fragment);
         });
+      }
+
+      /* 숫자 자리마다 0부터 목표 숫자까지 굴러가는 릴을 겹쳐 둠 */
+      function buildReels(element) {
+        const node = element.firstChild;
+        if (!node || node.nodeType !== Node.TEXT_NODE || !/^\d+$/.test(node.textContent.trim())) {
+          return;
+        }
+        const fragment = document.createDocumentFragment();
+        Array.from(node.textContent.trim()).forEach(function (char, index) {
+          const digit = document.createElement('span');
+          const view = document.createElement('span');
+          const reel = document.createElement('span');
+          digit.className = 'digit';
+          digit.textContent = char;
+          digit.style.setProperty('--digit', char);
+          digit.style.setProperty('--p', index);
+          view.className = 'reel-view';
+          view.setAttribute('aria-hidden', 'true');
+          reel.className = 'reel';
+          for (let value = 0; value <= Number(char); value += 1) {
+            const cell = document.createElement('span');
+            cell.textContent = String(value);
+            reel.append(cell);
+          }
+          view.append(reel);
+          digit.append(view);
+          fragment.append(digit);
+        });
+        node.replaceWith(fragment);
+      }
+
+      function addBeam(element) {
+        const beam = document.createElement('span');
+        beam.className = 'beam';
+        beam.setAttribute('aria-hidden', 'true');
+        beam.append(document.createElement('i'));
+        element.append(beam);
+      }
+
+      /* 어두운 슬라이드의 오로라 배경. WebGL을 쓸 수 없으면 기존 CSS 그라디언트만 남음 */
+      function createAurora(slide) {
+        const canvas = document.createElement('canvas');
+        canvas.className = 'aurora';
+        canvas.width = 800;
+        canvas.height = 450;
+        canvas.setAttribute('aria-hidden', 'true');
+        const gl = canvas.getContext('webgl', { antialias: false, depth: false, premultipliedAlpha: true });
+        if (!gl) {
+          return null;
+        }
+
+        const program = gl.createProgram();
+        [
+          [gl.VERTEX_SHADER, AURORA_VERTEX],
+          [gl.FRAGMENT_SHADER, AURORA_FRAGMENT]
+        ].forEach(function (source) {
+          const shader = gl.createShader(source[0]);
+          gl.shaderSource(shader, source[1]);
+          gl.compileShader(shader);
+          gl.attachShader(program, shader);
+        });
+        gl.linkProgram(program);
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+          return null;
+        }
+        gl.useProgram(program);
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+        const position = gl.getAttribLocation(program, 'position');
+        gl.enableVertexAttribArray(position);
+        gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+        const time = gl.getUniformLocation(program, 'time');
+
+        let frame = 0;
+        let stopTimer = 0;
+
+        function draw(now) {
+          gl.uniform1f(time, reduceMotion.matches ? 12 : now / 1000);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          frame = reduceMotion.matches ? 0 : requestAnimationFrame(draw);
+        }
+
+        function stop() {
+          cancelAnimationFrame(frame);
+          frame = 0;
+        }
+
+        canvas.addEventListener('webglcontextlost', function () {
+          stop();
+          canvas.remove();
+          auroras.delete(slide);
+        });
+        slide.append(canvas);
+
+        return {
+          setActive: function (active) {
+            clearTimeout(stopTimer);
+            if (active) {
+              if (!frame) {
+                frame = requestAnimationFrame(draw);
+              }
+            } else {
+              stopTimer = setTimeout(stop, SLIDE_EXIT_MS);
+            }
+          }
+        };
       }
 
       function slideLabel(index) {
@@ -2095,6 +2525,14 @@
         }
         slide.querySelectorAll('.tiles').forEach(buildTiles);
         markReveal(slide);
+        slide.querySelectorAll('.stat .value').forEach(buildReels);
+        slide.querySelectorAll('.flow .step.star, .contrast .after').forEach(addBeam);
+        if (slide.classList.contains('dark')) {
+          const aurora = createAurora(slide);
+          if (aurora) {
+            auroras.set(slide, aurora);
+          }
+        }
       });
 
       function fit() {
@@ -2111,7 +2549,9 @@
           slide.classList.toggle('past', i < current);
         });
         if (changed) {
-          runCounters(slides[current]);
+          auroras.forEach(function (aurora, slide) {
+            aurora.setActive(slide === slides[current]);
+          });
         }
         progress.style.width = ((current + 1) / slides.length * 100) + '%';
         hudCount.textContent = slideLabel(current) + ' · ' + slides[current].dataset.title;
@@ -2177,24 +2617,6 @@
       window.addEventListener('resize', fit);
       window.addEventListener('hashchange', function () {
         show(fromHash());
-      });
-      window.addEventListener('beforeprint', function () {
-        countTimers.forEach(function (id) {
-          cancelAnimationFrame(id);
-          clearTimeout(id);
-        });
-        document.querySelectorAll('.stat .value').forEach(function (element) {
-          if (element.dataset.target) {
-            element.firstChild.textContent = element.dataset.target;
-          }
-        });
-      });
-
-      document.querySelectorAll('.stat .value').forEach(function (element) {
-        const count = parseCount(element);
-        if (count) {
-          element.dataset.target = String(count.target);
-        }
       });
 
       fit();
