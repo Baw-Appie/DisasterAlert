@@ -1,0 +1,2 @@
+# 외부에서 가져온 에이전트 스킬은 GitHub 언어 통계에서 제외한다
+.agents/skills/** linguist-vendored
